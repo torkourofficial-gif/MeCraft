@@ -3019,7 +3019,7 @@ final class ChunkRenderer {
                             if (Block.faceVisible(id, neighbor, snapshot.metadata(nx - x0, ny - y0, nz - z0))) {
                                 int metadata = snapshot.metadata(x - x0, y - y0, z - z0);
                                 int tile = renderWorldTile(snapshot.dimensionId, id, face, metadata);
-                                int light = chunkFaceLightLevel(snapshot, x, y, z, face);
+                                int light = chunkFaceLightLevel(snapshot, x - x0, y - y0, z - z0, face);
                                 key = light * TILE_COUNT + tile + 1;
                             }
                         }
