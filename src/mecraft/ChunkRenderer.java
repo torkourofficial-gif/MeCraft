@@ -2940,6 +2940,11 @@ final class ChunkRenderer {
                     } else if (id == Block.FIRE) {
                         if (fires == null) fires = acquireFireBuilder();
                         fires.add(localX, localY, localZ);
+                    } else if (id == Block.TORCH) {
+                        if (flowers == null) flowers = acquireFlowerBuilder();
+                        flowers.addTorch(localX, localY, localZ,
+                                snapshot.metadata(localX, localY, localZ) & 7,
+                                Block.sideTile(id));
                     } else if (Block.isFlower(id)) {
                         if (flowers == null) flowers = acquireFlowerBuilder();
                         flowers.add(localX, localY, localZ, Block.sideTile(id));
@@ -4044,6 +4049,38 @@ final class ChunkRenderer {
             vertex(x1,y1,z1,u1,v0); vertex(x0,y1,z0,u0,v0);
             vertex(x0,y0,z1,u0,v1); vertex(x1,y0,z0,u1,v1);
             vertex(x1,y1,z0,u1,v0); vertex(x0,y1,z1,u0,v0);
+        }
+
+        /**
+         * Alpha torch: upright on top faces, or leaning away from its support
+         * wall. Two crossed quads keep the model cheap and visible from every side.
+         */
+        void addTorch(int x, int y, int z, int metadata, int tile) {
+            ensure(vertexCount + 8);
+            float dx = 0.0f, dz = 0.0f;
+            if (metadata == 1) dx = 0.18f;
+            else if (metadata == 2) dx = -0.18f;
+            else if (metadata == 3) dz = 0.18f;
+            else if (metadata == 4) dz = -0.18f;
+            int bx = x * 256 + 128;
+            int bz = z * 256 + 128;
+            int by = y * 256 + (metadata >= 1 && metadata <= 4 ? 42 : 0);
+            int tx = bx + (int)(dx * 256.0f);
+            int tz = bz + (int)(dz * 256.0f);
+            int topY = y * 256 + 174;
+            int half = 12;
+            int u0 = (tile & 15) * 16 + 1, v0 = (tile >> 4) * 16 + 1;
+            int u1 = u0 + 14, v1 = v0 + 14;
+            // Plane A, diagonal across X/Z.
+            vertex(bx-half,by,bz-half,u0,v1);
+            vertex(tx-half,topY,tz-half,u0,v0);
+            vertex(bx+half,by,bz+half,u1,v1);
+            vertex(tx+half,topY,tz+half,u1,v0);
+            // Plane B, perpendicular to plane A.
+            vertex(bx-half,by,bz+half,u0,v1);
+            vertex(tx-half,topY,tz+half,u0,v0);
+            vertex(bx+half,by,bz-half,u1,v1);
+            vertex(tx+half,topY,tz-half,u1,v0);
         }
 
         /** Alpha's door is a two-sided thin panel, rotated by its 4-bit state. */
