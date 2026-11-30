@@ -63,8 +63,17 @@ final class PlayerPhysics {
     }
 
     boolean isInWater(VoxelWorld world) {
-        return intersectsWater(world, world.playerX, world.playerY + 0.4f,
+        return intersectsLiquid(world, Block.WATER, world.playerX, world.playerY + 0.4f,
                 world.playerZ, world.playerY + HEIGHT - 0.4f);
+    }
+
+    boolean isInLava(VoxelWorld world) {
+        return intersectsLiquid(world, Block.LAVA, world.playerX, world.playerY + 0.4f,
+                world.playerZ, world.playerY + HEIGHT - 0.4f);
+    }
+
+    boolean isInLiquid(VoxelWorld world) {
+        return isInWater(world) || isInLava(world);
     }
 
     /** Returns Indev fall damage, if a landing occurred this tick. */
@@ -103,7 +112,7 @@ final class PlayerPhysics {
             return 0;
         }
 
-        boolean inWater = isInWater(world);
+        boolean inWater = isInLiquid(world);
         if (jumping) {
             if (inWater) motionY += 0.04f;
             else if (onGround) motionY = 0.42f;
@@ -121,7 +130,7 @@ final class PlayerPhysics {
         onGround = requestedY < 0.0f && movedY != requestedY;
         if (movedY != requestedY) motionY = 0.0f;
         if (onGround) {
-            boolean landedInWater = isInWater(world);
+            boolean landedInWater = isInLiquid(world);
             int damage = fallDistance > 3.0f ? (int)Math.ceil(fallDistance - 3.0f) : 0;
             fallDistance = 0.0f;
             if (inWater || landedInWater) damage = 0;
@@ -132,7 +141,7 @@ final class PlayerPhysics {
         if (movedY < 0.0f) fallDistance -= movedY;
 
         moveHorizontally(world);
-        boolean nowInWater = isInWater(world);
+        boolean nowInWater = isInLiquid(world);
         if (nowInWater) fallDistance = 0.0f;
         applyDrag(nowInWater);
         if (world.playerY < 1.0f) {
@@ -192,7 +201,7 @@ final class PlayerPhysics {
         horizontalCollision = hitX || hitZ;
         if (hitX) motionX = 0.0f;
         if (hitZ) motionZ = 0.0f;
-        if (horizontalCollision && isInWater(world) && !intersectsSolid(world,
+        if (horizontalCollision && isInLiquid(world) && !intersectsSolid(world,
                 world.playerX, world.playerY + 0.6f, world.playerZ)) motionY = 0.3f;
     }
 
@@ -390,7 +399,7 @@ final class PlayerPhysics {
         return dz;
     }
 
-    private boolean intersectsWater(VoxelWorld world, float x, float minY, float z, float maxY) {
+    private boolean intersectsLiquid(VoxelWorld world, byte fluid, float x, float minY, float z, float maxY) {
         int minX = floor(x - RADIUS + EPSILON), maxX = floor(x + RADIUS - EPSILON);
         int minZ = floor(z - RADIUS + EPSILON), maxZ = floor(z + RADIUS - EPSILON);
         int fromY = floor(minY), toY = floor(maxY);
@@ -398,7 +407,7 @@ final class PlayerPhysics {
             for (int bx = minX; bx <= maxX; bx++) {
                 for (int bz = minZ; bz <= maxZ; bz++) {
                     byte id = world.get(bx, by, bz);
-                    if (id == Block.WATER && minY < by + 0.91f && maxY > by) return true;
+                    if (id == fluid && minY < by + 0.91f && maxY > by) return true;
                 }
             }
         }
