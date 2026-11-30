@@ -2386,6 +2386,26 @@ final class ChunkRenderer {
             if (!lightsReady) return;
             snapshot.lightCount = snapshot.lightScanState[1];
         }
+        // A chunk-local 'air above me' test is insufficient: underground chunks
+        // often have air immediately above them while solid terrain exists higher up.
+        // Check the complete column so only genuinely open-to-sky columns get skylight.
+        if (lightingEnabled) {
+            for (int z = 0; z < VoxelWorld.CHUNK_XZ; z++) {
+                for (int x = 0; x < VoxelWorld.CHUNK_XZ; x++) {
+                    boolean exposed = true;
+                    for (int worldY = y0 + VoxelWorld.CHUNK_Y; worldY < VoxelWorld.HEIGHT; worldY++) {
+                        if (blocksLight(world.get(x0 + x, worldY, z0 + z))) {
+                            exposed = false;
+                            break;
+                        }
+                    }
+                    snapshot.skyExposed[z * VoxelWorld.CHUNK_XZ + x] = (byte)(exposed ? 1 : 0);
+                }
+            }
+        } else {
+            for (int i = 0; i < snapshot.skyExposed.length; i++) snapshot.skyExposed[i] = 0;
+        }
+
         snapshot.dimensionId = world.dimensionId;
         snapshot.worldRevision = world.revision;
         snapshot.sourceRevision = lightRevision;
@@ -3423,8 +3443,8 @@ final class ChunkRenderer {
         // for their exposed face, then stop the column; leaves and liquids dim it.
         for (int z = 0; z < VoxelWorld.CHUNK_XZ; z++) {
             for (int x = 0; x < VoxelWorld.CHUNK_XZ; x++) {
-                int level = blocksLight(snapshot.block(x, VoxelWorld.CHUNK_Y, z)) ?
-                        0 : snapshot.daylightLevel;
+                int level = snapshot.skyExposed[z * VoxelWorld.CHUNK_XZ + x] != 0 ?
+                        snapshot.daylightLevel : 0;
                 for (int y = VoxelWorld.CHUNK_Y - 1; y >= 0; y--) {
                     int index = y * CHUNK_AREA + z * VoxelWorld.CHUNK_XZ + x;
                     if (level > 0) setSkyLight(index, level);
@@ -3793,6 +3813,8 @@ final class ChunkRenderer {
         private static final int PAD_AREA = PAD * PAD;
         final byte[] voxels = new byte[PAD_AREA * (VoxelWorld.CHUNK_Y + 2)];
         final byte[] metadata = new byte[VoxelWorld.CHUNK_XZ * VoxelWorld.CHUNK_Y * VoxelWorld.CHUNK_XZ];
+        // Per-column sky visibility is computed from the real world height, not just the voxel above this chunk.
+        final byte[] skyExposed = new byte[VoxelWorld.CHUNK_XZ * VoxelWorld.CHUNK_XZ];
         int dimensionId;
         int daylightLevel = 3;
         int worldRevision;
