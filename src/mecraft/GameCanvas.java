@@ -1886,18 +1886,19 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             return;
         }
         if (block == Block.TORCH) {
-            // Floor torches need a solid block below; wall torches attach to the
-            // face that was actually clicked, as in Minecraft.
-            boolean supported = target[4] == 1 ?
-                    Block.solid(world.get(x, y - 1, z)) :
-                    Block.solid(world.get(target[0], target[1], target[2]));
-            if (!supported) return;
+            // Floor torches stand on the top face; side clicks attach to that
+            // exact wall face and store the direction for the leaning model.
+            boolean topFace = target[3] == 0 && target[4] == 1 && target[5] == 0;
+            boolean sideFace = target[4] == 0 &&
+                    (Math.abs(target[3]) + Math.abs(target[5]) == 1);
+            if (!topFace && !sideFace) return;
+            if (!Block.solid(world.get(target[0], target[1], target[2]))) return;
         }
         // Alpha rails are non-solid flat pieces and require a solid block beneath them.
         if (block == Block.RAIL && !Block.solid(world.get(x, y - 1, z))) return;
         if (!canPlaceAlphaPlant((byte)block, x, y, z)) return;
         float px = world.playerX, py = world.playerY, pz = world.playerZ;
-        if (block != Block.RAIL) {
+        if (block != Block.RAIL && !Block.isFlower((byte)block)) {
             if (Block.isPartial((byte)block)) {
                 int placementMeta = placementMetadata((byte)block, target, x, y, z);
                 if (Block.intersectsPlayer((byte)block, placementMeta, x, y, z,
@@ -1909,10 +1910,11 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (world.mode == 0 && inventory[selectedItem] <= 0) return;
         if (!Block.replaceable(world.get(x, y, z))) return;
         int placementMeta = Block.isPartial((byte)block) ?
-                placementMetadata((byte)block, target, x, y, z) : 0;
+                placementMetadata((byte)block, target, x, y, z) :
+                (block == Block.TORCH ? torchPlacementMetadata(target) : 0);
         boolean placed = coloredWool ? world.setWool(x, y, z,
                 ItemCatalog.woolColor(selectedItem)) :
-                (Block.isPartial((byte)block) ?
+                (Block.isPartial((byte)block) || block == Block.TORCH ?
                     world.setBlockState(x, y, z, (byte)block, placementMeta) :
                     world.set(x, y, z, (byte)block));
         if (!placed) return;
@@ -1945,6 +1947,15 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (Block.isSlab(block)) return upsideDown ? Block.SLAB_TOP : Block.SLAB_BOTTOM;
         int facing = (2 - floorBlock((world.yaw + 45.0f) / 90.0f)) & 3;
         return facing | (upsideDown ? Block.STAIR_TOP : 0);
+    }
+
+    /** Alpha torch metadata: 1-4 are wall mounts, 5 is an upright floor torch. */
+    private int torchPlacementMetadata(int[] target) {
+        if (target[3] == 1) return 1;
+        if (target[3] == -1) return 2;
+        if (target[5] == 1) return 3;
+        if (target[5] == -1) return 4;
+        return 5;
     }
 
     private boolean railExistsNear(int x, int y, int z) {
