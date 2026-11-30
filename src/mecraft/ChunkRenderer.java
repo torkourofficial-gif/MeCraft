@@ -2417,6 +2417,7 @@ final class ChunkRenderer {
         // fade over several blocks instead of collapsing at the sector edge.
         snapshot.daylightLevel = 2 + (int)(10.0f * skyBrightness);
         if (snapshot.daylightLevel > 12) snapshot.daylightLevel = 12;
+        if (lightingEnabled) prepareSkyBoundary(world, snapshot, x0, y0, z0);
 
         // Edits made while copying leave this sector dirty. Finish this build,
         // then rebuild once from the final world state instead of restarting the
@@ -3457,6 +3458,24 @@ final class ChunkRenderer {
                 }
             }
         }
+
+        // Sunlight must cross chunk borders too. Seed the local edge from the
+        // neighboring columns' real vertical sky visibility before the flood.
+        for (int side = 0; side < 4; side++) {
+            for (int along = 0; along < VoxelWorld.CHUNK_XZ; along++) {
+                for (int y = 0; y < VoxelWorld.CHUNK_Y; y++) {
+                    int boundary = snapshot.skyBoundary[(side * VoxelWorld.CHUNK_Y + y) *
+                            VoxelWorld.CHUNK_XZ + along] & 255;
+                    if (boundary <= 1) continue;
+                    int x = side == 0 ? 0 : (side == 1 ? VoxelWorld.CHUNK_XZ - 1 : along);
+                    int z = side == 2 ? 0 : (side == 3 ? VoxelWorld.CHUNK_XZ - 1 : along);
+                    int index = y * CHUNK_AREA + z * VoxelWorld.CHUNK_XZ + x;
+                    if (lightOpacity(chunkVoxelScratch[index]) >= 15) continue;
+                    int incoming = boundary - 1;
+                    if (incoming > getSkyLight(index)) setSkyLight(index, incoming);
+                }
+            }
+        }
         propagateLightChannel(true, null, x0, y0, z0);
 
         // Phase B: seed all block emitters before starting their bounded flood.
@@ -3470,6 +3489,39 @@ final class ChunkRenderer {
         chunkLightMapDaylight = snapshot.daylightLevel;
         chunkLightMapDimension = snapshot.dimensionId;
         chunkLightMapValid = true;
+    }
+
+    /**
+     * Cache the direct-sky level in the four one-block-wide columns bordering
+     * this chunk. This lets skylight enter laterally without scanning the whole
+     * world during mesh generation or treating covered columns as sky-visible.
+     */
+    private void prepareSkyBoundary(VoxelWorld world, ChunkBuildSnapshot snapshot,
+                                    int x0, int y0, int z0) {
+        for (int side = 0; side < 4; side++) {
+            for (int along = 0; along < VoxelWorld.CHUNK_XZ; along++) {
+                int worldX = side == 0 ? x0 - 1 :
+                        (side == 1 ? x0 + VoxelWorld.CHUNK_XZ : x0 + along);
+                int worldZ = side == 2 ? z0 - 1 :
+                        (side == 3 ? z0 + VoxelWorld.CHUNK_XZ : z0 + along);
+                int level = snapshot.daylightLevel;
+                for (int worldY = VoxelWorld.HEIGHT - 1; worldY >= y0; worldY--) {
+                    byte id = world.get(worldX, worldY, worldZ);
+                    int opacity = lightOpacity(id);
+                    if (worldY < y0 + VoxelWorld.CHUNK_Y) {
+                        int localY = worldY - y0;
+                        int at = (side * VoxelWorld.CHUNK_Y + localY) *
+                                VoxelWorld.CHUNK_XZ + along;
+                        snapshot.skyBoundary[at] = (byte)(opacity >= 15 ? 0 : level);
+                    }
+                    if (opacity >= 15) level = 0;
+                    else {
+                        level -= opacity;
+                        if (level < 0) level = 0;
+                    }
+                }
+            }
+        }
     }
 
     /** Floods one packed nibble channel with a bounded ring queue. */
@@ -3820,6 +3872,8 @@ final class ChunkRenderer {
         final byte[] metadata = new byte[VoxelWorld.CHUNK_XZ * VoxelWorld.CHUNK_Y * VoxelWorld.CHUNK_XZ];
         // Per-column sky visibility is computed from the real world height, not just the voxel above this chunk.
         final byte[] skyExposed = new byte[VoxelWorld.CHUNK_XZ * VoxelWorld.CHUNK_XZ];
+        // Direct sky values for the four neighboring columns at every local Y.
+        final byte[] skyBoundary = new byte[4 * VoxelWorld.CHUNK_Y * VoxelWorld.CHUNK_XZ];
         int dimensionId;
         int daylightLevel = 3;
         int worldRevision;
