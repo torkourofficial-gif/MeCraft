@@ -2227,7 +2227,11 @@ final class ChunkRenderer {
         boolean cachedFullSnapshot = chunkVoxelSnapshotValid && chunkVoxelSnapshotFull &&
                 chunkVoxelSnapshotX == cx && chunkVoxelSnapshotY == cy &&
                 chunkVoxelSnapshotZ == cz && chunkVoxelSnapshotVersion == chunkInvalidationVersion[slot];
-        chunkSnapshotFull = !residentChunks[slot] || cachedFullSnapshot;
+        // Lighting is solved over the complete chunk volume. A sector-only
+        // voxel copy leaves stale cells in chunkVoxelScratch and creates false
+        // dark patches after edits (especially when removing surface blocks).
+        // Keep partial snapshots only when lighting is disabled.
+        chunkSnapshotFull = !residentChunks[slot] || cachedFullSnapshot || lightingEnabled;
         int sectorX = (chunkSnapshotSector % SECTORS_X) * SECTOR_SIZE_X;
         int sectorZ = (chunkSnapshotSector / SECTORS_X) * SECTOR_SIZE_Z;
         if (chunkSnapshotFull) {
