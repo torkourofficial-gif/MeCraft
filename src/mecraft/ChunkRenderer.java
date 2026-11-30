@@ -1502,7 +1502,7 @@ final class ChunkRenderer {
     }
 
     private void updateTorchLights(VoxelWorld world) {
-        // Torch brightness is baked into chunk vertex colors by torchLightAt().
+        // Torch brightness is baked into chunk vertex colors by chunkLightLevel().
         // No per-frame M3G light updates are needed.
     }
 
@@ -2340,14 +2340,21 @@ final class ChunkRenderer {
             chunkVoxelSnapshotFull = false;
         }
 
-        int lightRevision = world.lightRevision;
-        boolean cachedLights = chunkLightSnapshotValid &&
-                chunkLightSnapshotX == chunkSnapshotX &&
-                chunkLightSnapshotY == chunkSnapshotY &&
-                chunkLightSnapshotZ == chunkSnapshotZ &&
-                chunkLightSnapshotRevision == lightRevision;
+        int lightRevision = -1;
+        boolean cachedLights = false;
         if (!lightingEnabled) {
+            // Do not inspect light revisions or search the world for emitters.
             snapshot.lightCount = 0;
+        } else {
+            lightRevision = world.lightRevision;
+            cachedLights = chunkLightSnapshotValid &&
+                    chunkLightSnapshotX == chunkSnapshotX &&
+                    chunkLightSnapshotY == chunkSnapshotY &&
+                    chunkLightSnapshotZ == chunkSnapshotZ &&
+                    chunkLightSnapshotRevision == lightRevision;
+        }
+        if (!lightingEnabled) {
+            // Ambient daylight is supplied directly during mesh generation.
         } else if (cachedLights) {
             snapshot.lightCount = chunkLightSnapshotCount;
         } else {
@@ -2377,7 +2384,7 @@ final class ChunkRenderer {
         // Edits made while copying leave this sector dirty. Finish this build,
         // then rebuild once from the final world state instead of restarting the
         // entire snapshot on every mining tick.
-        if (!cachedLights) {
+        if (lightingEnabled && !cachedLights) {
             chunkLightSnapshotValid = true;
             chunkLightSnapshotX = chunkSnapshotX;
             chunkLightSnapshotY = chunkSnapshotY;
@@ -2880,7 +2887,6 @@ final class ChunkRenderer {
                     chunkVoxelScratch[voxelIndex] = id;
                     if (localX < sectorX || localX >= sectorX + SECTOR_SIZE_X ||
                             localZ < sectorZ || localZ >= sectorZ + SECTOR_SIZE_Z) continue;
-                    chunkLightScratch[voxelIndex] = (byte)(id == Block.LAVA ? 14 : torchLightAt(voxelIndex));
                     if (id == Block.AIR) continue;
                     nonAirBlocks++;
                     if (id == Block.PORTAL || id == Block.END_PORTAL) {
@@ -2932,7 +2938,7 @@ final class ChunkRenderer {
                     int voxelIndex = (ly * VoxelWorld.CHUNK_XZ + lz) * VoxelWorld.CHUNK_XZ + lx;
                     if (chunkVoxelScratch[voxelIndex] != Block.END_PORTAL_FRAME) continue;
                     addEndPortalFrameGeometry(builders, builderTails, lx, ly, lz,
-                            snapshot.metadata(lx, ly, lz), chunkLightScratch[voxelIndex] & 255);
+                            snapshot.metadata(lx, ly, lz), chunkLightLevel(snapshot, voxelIndex));
                 }
             }
         }
@@ -2946,7 +2952,7 @@ final class ChunkRenderer {
                     int meta = snapshot.metadata(lx, ly, lz);
                     if (!Block.isPartial(partialId, meta)) continue;
                     addPartialBlockGeometry(builders, builderTails, lx, ly, lz,
-                            partialId, meta, chunkLightScratch[vi] & 255);
+                            partialId, meta, chunkLightLevel(snapshot, vi));
                 }
             }
         }
@@ -3004,7 +3010,7 @@ final class ChunkRenderer {
                             if (Block.faceVisible(id, neighbor, snapshot.metadata(nx - x0, ny - y0, nz - z0))) {
                                 int metadata = snapshot.metadata(x - x0, y - y0, z - z0);
                                 int tile = renderWorldTile(snapshot.dimensionId, id, face, metadata);
-                                int light = chunkLightScratch[voxelIndex] & 255;
+                                int light = chunkLightLevel(snapshot, voxelIndex);
                                 key = light * TILE_COUNT + tile + 1;
                             }
                         }
@@ -3385,16 +3391,7 @@ final class ChunkRenderer {
     private void prepareChunkLightMap(ChunkBuildSnapshot snapshot, int x0, int y0, int z0,
                                       int x1, int y1, int z1, int sectorX, int sectorZ) {
         // Low-end devices skip all per-voxel propagation unless the player opts in.
-        if (!lightingEnabled) {
-            int light = snapshot.daylightLevel;
-            for (int y = 0; y < VoxelWorld.CHUNK_Y; y++) {
-                int row = y * CHUNK_AREA;
-                for (int z = sectorZ; z < sectorZ + SECTOR_SIZE_Z; z++)
-                    for (int x = sectorX; x < sectorX + SECTOR_SIZE_X; x++)
-                        chunkLightScratch[row + z * VoxelWorld.CHUNK_XZ + x] = (byte)light;
-            }
-            return;
-        }
+        if (!lightingEnabled) return;
         // Reuse the scratch map safely: each sector build starts from darkness.
         for (int y = 0; y < VoxelWorld.CHUNK_Y; y++) {
             int row = y * CHUNK_AREA;
@@ -3597,9 +3594,9 @@ final class ChunkRenderer {
         return id != Block.LEAVES;
     }
 
-    /** O(1) block-quantized light lookup from the precomputed chunk map. */
-    private int torchLightAt(int localIndex) {
-        return chunkLightScratch[localIndex] & 255;
+    /** Uses ambient daylight directly without touching the light map when disabled. */
+    private int chunkLightLevel(ChunkBuildSnapshot snapshot, int localIndex) {
+        return lightingEnabled ? (chunkLightScratch[localIndex] & 255) : snapshot.daylightLevel;
     }
 
     private int renderWorldTile(int dimensionId, byte id, int face, int metadata) {
