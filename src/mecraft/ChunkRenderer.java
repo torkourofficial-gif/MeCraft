@@ -3513,7 +3513,11 @@ final class ChunkRenderer {
                 int multiplier = snapshot.lavaSource[source] ? 2 : 3;
                 int level = (radius + 1 - distance) * multiplier;
                 if (level > 15) level = 15;
+                // A source outside this chunk may only seed the boundary if
+                // the receiving voxel is transparent. Otherwise light was being
+                // injected into a solid wall and leaking out the opposite side.
                 int index = seedY * CHUNK_AREA + seedZ * VoxelWorld.CHUNK_XZ + seedX;
+                if (lightOpacity(chunkVoxelScratch[index]) >= 15) continue;
                 if (level > getBlockLight(index)) {
                     setBlockLight(index, level);
                     queueLightCell(index);
@@ -3625,7 +3629,8 @@ final class ChunkRenderer {
             return chunkLightLevel(snapshot, index);
         }
         if (face == 0 && ny == VoxelWorld.CHUNK_Y &&
-                !blocksLight(snapshot.block(nx, ny, nz))) return snapshot.daylightLevel;
+                snapshot.skyExposed[z * VoxelWorld.CHUNK_XZ + x] != 0)
+            return snapshot.daylightLevel;
         int own = y * CHUNK_AREA + z * VoxelWorld.CHUNK_XZ + x;
         return chunkLightLevel(snapshot, own);
     }
