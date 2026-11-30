@@ -208,6 +208,9 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private float cameraPitch = -5.0f;
     private boolean lookUp, lookDown, lookLeft, lookRight;
     private VoxelWorld world;
+    private VoxelWorld autosaveWorld;
+    private long nextAutosaveAt;
+    private boolean autosavePending;
     private ChunkRenderer renderer;
     private String gameUpdateStage = "inicio del tick";
     private int reportedSubsystemFailures;
@@ -419,6 +422,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 if (visible && state == PLAYING) {
                     try {
                         updateGame();
+                        autosavePending = true;
                         loopFailureReported = false;
                     } catch (Throwable problem) {
                         if (!loopFailureReported) {
@@ -484,6 +488,12 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 }
                 updateAccumulator -= GAME_TICK_MILLIS;
                 updates++;
+            }
+
+            try {
+                updateAutosave(System.currentTimeMillis());
+            } catch (Throwable problem) {
+                System.out.println("MeCraft: error durante el guardado automatico: " + problem);
             }
 
             try {
@@ -830,7 +840,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (renderer.consumeEnderPearlTeleport()) {
             playerPhysics.reset();
             copyInventoryToWorld();
-            world.save();
+            requestAutosave();
         }
         if (world.mode == 0 && mobDamage > 0) damagePlayer(mobDamage);
         if (state != PLAYING) return;
@@ -1418,6 +1428,31 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         }
     }
 
+    private void requestAutosave() {
+        autosavePending = true;
+    }
+
+    /** Persist at most once per minute while playing; explicit pause/exit saves remain immediate. */
+    private void updateAutosave(long now) {
+        if (world == null || state == MENU || state == ERROR) {
+            autosaveWorld = null;
+            nextAutosaveAt = 0L;
+            autosavePending = false;
+            return;
+        }
+        if (autosaveWorld != world) {
+            autosaveWorld = world;
+            nextAutosaveAt = now + 60000L;
+            autosavePending = false;
+            return;
+        }
+        if (!autosavePending || now < nextAutosaveAt) return;
+        copyInventoryToWorld();
+        requestAutosave();
+        autosavePending = false;
+        nextAutosaveAt = now + 60000L;
+    }
+
     private void saveIfNeeded() {
         if (state == SURVIVAL_INVENTORY) closeSurvivalInventory();
         if (state == CHEST_INVENTORY) saveChestContents();
@@ -1425,6 +1460,9 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (world != null && state != MENU && state != ERROR) {
             copyInventoryToWorld();
             world.save();
+            autosaveWorld = world;
+            nextAutosaveAt = System.currentTimeMillis() + 60000L;
+            autosavePending = false;
             refreshWorldList();
         }
     }
@@ -1468,7 +1506,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             playerPhysics.addExplosionImpulse(-((float)lookRayX) * 0.38f, 0.16f,
                     -((float)lookRayZ) * 0.38f);
             copyInventoryToWorld();
-            world.save();
+            requestAutosave();
         }
     }
 
@@ -1500,7 +1538,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             renderer.swingHand();
             miningHitWait = 6;
             resetMining();
-            world.save();
+            requestAutosave();
             return;
         }
         BoatEntity boat = renderer.boat();
@@ -2149,7 +2187,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 renderer.swingHand();
                 copyInventoryToWorld();
                 renderer.sync(world);
-                world.save();
+                requestAutosave();
                 repaint();
                 return;
             }
@@ -2181,7 +2219,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 renderer.sync(world);
                 resetMining();
                 copyInventoryToWorld();
-                world.save();
+                requestAutosave();
                 repaint();
                 return;
             }
@@ -2192,7 +2230,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 if (world.mode == 0) inventory[ItemCatalog.ARROW]--;
                 renderer.swingHand();
                 copyInventoryToWorld();
-                world.save();
+                requestAutosave();
                 repaint();
             }
             return;
@@ -2206,7 +2244,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 }
                 renderer.swingHand();
                 copyInventoryToWorld();
-                world.save();
+                requestAutosave();
                 repaint();
             }
             return;
@@ -2249,7 +2287,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         }
         renderer.swingHand();
         copyInventoryToWorld();
-        world.save();
+        requestAutosave();
         repaint();
     }
 
@@ -2300,7 +2338,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         }
         renderer.swingHand();
         copyInventoryToWorld();
-        world.save();
+        requestAutosave();
         repaint();
     }
 
@@ -2330,7 +2368,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         }
         renderer.spawnBoat(bx + 0.5f, by + 0.72f, bz + 0.5f);
         renderer.swingHand();
-        world.save();
+        requestAutosave();
         repaint();
     }
 
@@ -2351,7 +2389,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (ridingMinecart) ridingMinecart = false;
         renderer.removeMinecart();
         renderer.swingHand();
-        world.save();
+        requestAutosave();
         return true;
     }
 
@@ -2373,7 +2411,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         }
         renderer.spawnMinecart(x + 0.5f, y + 0.18f, z + 0.5f);
         renderer.swingHand();
-        world.save();
+        requestAutosave();
         repaint();
     }
 
@@ -2392,7 +2430,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         renderer.swingHand();
         renderer.syncEditedBlock(world, x, y, z);
         copyInventoryToWorld();
-        world.save();
+        requestAutosave();
     }
 
     private void useBucket(int selected) {
@@ -2456,7 +2494,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (fullRendererSync) renderer.sync(world);
         else if (changedBlock) renderer.syncEditedBlock(world, x, y, z);
         copyInventoryToWorld();
-        world.save();
+        requestAutosave();
     }
 
     private void travelThroughEndPortal() {
@@ -2717,7 +2755,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         renderer.updateDayNight(world);
         renderer.updateCamera(world, cameraPitch);
         copyInventoryToWorld();
-        world.save();
+        requestAutosave();
     }
 
     private void openFurnace(int x,int y,int z) {
