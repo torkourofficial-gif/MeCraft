@@ -4010,7 +4010,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (isControlKey(CONTROL_FORWARD, keyCode, KEY_NUM2, 0)) {
             if (!keys[2]) {
                 boolean canStartSprint = playerPhysics.isOnGround() &&
-                        !(world.mode == 1 && flying) && !playerPhysics.isInWater(world);
+                        !(world.mode == 1 && flying) && !playerPhysics.isInLiquid(world);
                 if (canStartSprint && sprintToggleTimer > 0) {
                     sprinting = true;
                     sprintToggleTimer = 0;
