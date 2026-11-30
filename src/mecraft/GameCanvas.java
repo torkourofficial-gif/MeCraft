@@ -337,6 +337,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private final boolean[] hasDimensionReturn = new boolean[VoxelWorld.DIMENSION_COUNT];
     private static final int PORTAL_CHARGE_TICKS = 100;
     private Image waterTint;
+    private Image lavaTint;
     private Image chestOverlayImage;
     private Image hurtTint;
     private Image pauseTint;
@@ -732,7 +733,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (keys[4]) strafe -= 1.0f;
         if (sleepingThisTick) { forward = 0.0f; strafe = 0.0f; }
         boolean canKeepSprinting = !sleepingThisTick && keys[2] && !keys[8] &&
-                !(world.mode == 1 && flying) && !playerPhysics.isInWater(world);
+                !(world.mode == 1 && flying) && !playerPhysics.isInLiquid(world);
         if (sprinting && !canKeepSprinting) sprinting = false;
         boolean sprint = sprinting;
         MinecartEntity activeMinecart = renderer.minecart();
@@ -969,6 +970,12 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                          floorBlock(world.playerZ)) == Block.WATER;
     }
 
+    private boolean cameraUnderLava() {
+        if (world == null) return false;
+        return world.get(floorBlock(world.playerX), floorBlock(world.playerY + PLAYER_EYE_HEIGHT),
+                         floorBlock(world.playerZ)) == Block.LAVA;
+    }
+
     private boolean playerTouchesLava() {
         float x = world.playerX, y = world.playerY, z = world.playerZ;
         int minX = floorBlock(x - PLAYER_RADIUS), maxX = floorBlock(x + PLAYER_RADIUS);
@@ -1010,7 +1017,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     /** Lava leaves a longer, more dangerous burn than ordinary fire. */
     private void tickPlayerLavaBurn() {
         boolean touchingLava = playerTouchesLava() ||
-                (world.nether && playerPhysics.isInWater(world));
+                playerPhysics.isInLava(world);
         if (touchingLava) {
             if (playerLavaBurnTicks <= 0) playerLavaDamageTicks = 20;
             playerLavaBurnTicks = 300;
@@ -1665,7 +1672,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         miningFaceY = target[4];
         miningFaceZ = target[5];
         boolean grounded = playerPhysics.isOnGround();
-        boolean submerged = playerPhysics.isInWater(world);
+        boolean submerged = playerPhysics.isInLiquid(world);
         if (world.mode == 1) miningDamage = 1.0f;
         else miningDamage += Block.breakStrength(id, grounded, submerged, hotbar[world.selectedSlot]);
         if (miningDamage >= 1.0f) {
@@ -4642,12 +4649,14 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             dpadTexture = scaleDpadTexture(sourceDpad, targetSize);
         } catch (Throwable ignored) { dpadTexture = null; }
         int[] blueTintPixels = new int[16 * 16];
+        int[] orangeTintPixels = new int[16 * 16];
         int[] hurtTintPixels = new int[16 * 16];
         int[] pauseTintPixels = new int[16 * 16];
         int deathHeight = getHeight() > 0 ? getHeight() : 320;
         int[] deathTintPixels = new int[16 * deathHeight];
         for (int i = 0; i < blueTintPixels.length; i++) {
             blueTintPixels[i] = 0x500035A0;
+            orangeTintPixels[i] = 0x60D65A08;
             hurtTintPixels[i] = 0x503F0000;
             pauseTintPixels[i] = 0xA0000000;
         }
@@ -4663,10 +4672,12 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             for (int x = 0; x < 16; x++) deathTintPixels[y * 16 + x] = color;
         }
         try { waterTint = Image.createRGBImage(blueTintPixels, 16, 16, true); } catch (Throwable ignored) { waterTint = null; }
+        try { lavaTint = Image.createRGBImage(orangeTintPixels, 16, 16, true); } catch (Throwable ignored) { lavaTint = null; }
         try { hurtTint = Image.createRGBImage(hurtTintPixels, 16, 16, true); } catch (Throwable ignored) { hurtTint = null; }
         try { pauseTint = Image.createRGBImage(pauseTintPixels, 16, 16, true); } catch (Throwable ignored) { pauseTint = null; }
         try { deathTint = Image.createRGBImage(deathTintPixels, 16, deathHeight, true); } catch (Throwable ignored) { deathTint = null; }
         blueTintPixels = null;
+        orangeTintPixels = null;
         hurtTintPixels = null;
         pauseTintPixels = null;
         deathTintPixels = null;
@@ -4882,7 +4893,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                     drawFurnace(g);
                 }
                 if (state == PLAYING || state == PAUSED) {
-                    if (cameraUnderwater()) drawTint(g, waterTint);
+                    if (cameraUnderLava()) drawTint(g, lavaTint);
+                    else if (cameraUnderwater()) drawTint(g, waterTint);
                     if (hurtTicks > 0) drawTint(g, hurtTint);
                     drawHud(g);
                     if (sleepingInBed || wakeFadeTicks > 0) drawSleepOverlay(g);
