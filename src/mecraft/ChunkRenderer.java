@@ -48,6 +48,12 @@ final class ChunkRenderer {
     private static final int MAX_CHUNK_LIGHT_SCAN_CELLS_PER_SYNC = 6144;
     private static final long MAX_CHUNK_MESH_INSTALL_MILLIS = 6L;
     private static final int CHUNK_AREA = VoxelWorld.CHUNK_XZ * VoxelWorld.CHUNK_XZ;
+    private static final int CHUNK_LIGHT_VOLUME = CHUNK_AREA * VoxelWorld.CHUNK_Y;
+    // Beta-style 16-step curve: gradual dark-to-bright transitions without per-face array allocations.
+    private static final int[] LIGHT_CURVE = {
+        51, 55, 59, 63, 68, 74, 80, 88,
+        96, 107, 119, 134, 153, 177, 210, 255
+    };
     private static final float CHUNK_RADIUS = 12.0f;
     private static final float HELD_BLOCK_SCALE = 0.4f;
     private static final float HELD_BLOCK_OFFSET = -HELD_BLOCK_SCALE * 0.5f;
@@ -180,10 +186,16 @@ final class ChunkRenderer {
             VoxelWorld.CHUNK_Y * VoxelWorld.CHUNK_XZ];
     private final byte[] chunkLightScratch = new byte[VoxelWorld.CHUNK_XZ *
             VoxelWorld.CHUNK_Y * VoxelWorld.CHUNK_XZ];
-    // Sector-local queue plus a one-byte queued marker prevent duplicate sky entries.
-    private final short[] chunkSkyQueue = new short[SECTOR_SIZE_X * SECTOR_SIZE_Z * VoxelWorld.CHUNK_Y];
-    private final byte[] chunkSkyQueued = new byte[SECTOR_SIZE_X * SECTOR_SIZE_Z * VoxelWorld.CHUNK_Y];
+    // One reusable full-chunk light queue. A packed byte stores sky (high nibble)
+    // and block light (low nibble), matching the compact dual-channel DS design.
+    private final short[] chunkSkyQueue = new short[CHUNK_LIGHT_VOLUME];
+    private final byte[] chunkSkyQueued = new byte[CHUNK_LIGHT_VOLUME];
+    private int lightQueueHead, lightQueueTail, lightQueueCount;
     private volatile boolean lightingEnabled;
+    private boolean chunkLightMapValid;
+    private int chunkLightMapX, chunkLightMapY, chunkLightMapZ;
+    private int chunkLightMapWorldRevision, chunkLightMapSourceRevision;
+    private int chunkLightMapDaylight, chunkLightMapDimension;
     private final int[] greedyMaskScratch = new int[CHUNK_AREA];
     // One chunk is meshed at a time; reuse the large material lookup table to
     // avoid allocating thousands of references every time the player moves.
@@ -459,6 +471,7 @@ final class ChunkRenderer {
     void setLightingEnabled(boolean enabled) {
         if (lightingEnabled == enabled) return;
         lightingEnabled = enabled;
+        chunkLightMapValid = false;
         // Rebuild resident sectors so the selected mode takes effect immediately.
         builtRevision = -1;
     }
@@ -2372,6 +2385,8 @@ final class ChunkRenderer {
             snapshot.lightCount = snapshot.lightScanState[1];
         }
         snapshot.dimensionId = world.dimensionId;
+        snapshot.worldRevision = world.revision;
+        snapshot.sourceRevision = lightRevision;
         float skyBrightness = 0.20f + currentDaylight * 0.80f;
         if (world.dimensionId == VoxelWorld.DIM_NETHER || world.nether) skyBrightness = 0.35f;
         if (world.dimensionId == VoxelWorld.DIM_END) skyBrightness = 0.28f;
@@ -2867,21 +2882,15 @@ final class ChunkRenderer {
         // Copy voxels once into a compact linear buffer. Special geometry is
         // collected in the same pass, avoiding repeated coordinate arithmetic.
         int nonAirBlocks = 0;
-        int haloMinX = sectorX > 0 ? sectorX - 1 : 0;
-        int haloMaxX = sectorX + SECTOR_SIZE_X < VoxelWorld.CHUNK_XZ ?
-                sectorX + SECTOR_SIZE_X : VoxelWorld.CHUNK_XZ - 1;
-        int haloMinZ = sectorZ > 0 ? sectorZ - 1 : 0;
-        int haloMaxZ = sectorZ + SECTOR_SIZE_Z < VoxelWorld.CHUNK_XZ ?
-                sectorZ + SECTOR_SIZE_Z : VoxelWorld.CHUNK_XZ - 1;
-        // Only copy this sector and a one-voxel horizontal halo. The halo supplies
-        // neighbor visibility tests at internal sector edges without touching the
-        // neighboring sectors' scratch data.
+        // Copy the complete chunk into the shared scratch buffer. Lighting is
+        // calculated across the chunk, not independently per mesh sector; this
+        // prevents artificial dark seams and light leaking through sector edges.
         for (int localY = 0; localY < VoxelWorld.CHUNK_Y; localY++) {
             int y = y0 + localY;
-            for (int localZ = haloMinZ; localZ <= haloMaxZ; localZ++) {
+            for (int localZ = 0; localZ < VoxelWorld.CHUNK_XZ; localZ++) {
                 int z = z0 + localZ;
                 int row = localY * CHUNK_AREA + localZ * VoxelWorld.CHUNK_XZ;
-                for (int localX = haloMinX; localX <= haloMaxX; localX++) {
+                for (int localX = 0; localX < VoxelWorld.CHUNK_XZ; localX++) {
                     byte id = snapshot.block(localX, localY, localZ);
                     int voxelIndex = row + localX;
                     chunkVoxelScratch[voxelIndex] = id;
@@ -3010,7 +3019,7 @@ final class ChunkRenderer {
                             if (Block.faceVisible(id, neighbor, snapshot.metadata(nx - x0, ny - y0, nz - z0))) {
                                 int metadata = snapshot.metadata(x - x0, y - y0, z - z0);
                                 int tile = renderWorldTile(snapshot.dimensionId, id, face, metadata);
-                                int light = chunkLightLevel(snapshot, voxelIndex);
+                                int light = chunkFaceLightLevel(snapshot, x, y, z, face);
                                 key = light * TILE_COUNT + tile + 1;
                             }
                         }
@@ -3388,215 +3397,204 @@ final class ChunkRenderer {
      * Rasterize each sparse light source into the chunk buffer once. This
      * changes lighting lookup from "all sources per voxel" to one byte read.
      */
+    /**
+     * Builds one cached, full-chunk light map. The packed byte keeps sky and
+     * emitted light independent, so removing a torch cannot erase sunlight.
+     */
     private void prepareChunkLightMap(ChunkBuildSnapshot snapshot, int x0, int y0, int z0,
                                       int x1, int y1, int z1, int sectorX, int sectorZ) {
-        // Low-end devices skip all per-voxel propagation unless the player opts in.
         if (!lightingEnabled) return;
-        // Reuse the scratch map safely: each sector build starts from darkness.
-        for (int y = 0; y < VoxelWorld.CHUNK_Y; y++) {
-            int row = y * CHUNK_AREA;
-            for (int z = sectorZ; z < sectorZ + SECTOR_SIZE_Z; z++)
-                for (int x = sectorX; x < sectorX + SECTOR_SIZE_X; x++)
-                    chunkLightScratch[row + z * VoxelWorld.CHUNK_XZ + x] = 0;
-        }
-        // Sunlight is directional: it enters from above and stops at opaque blocks.
-        // The extra top voxel in the snapshot handles chunk boundaries without
-        // querying the world from the background mesh worker.
-        int sky = snapshot.daylightLevel;
-        for (int z = sectorZ; z < sectorZ + SECTOR_SIZE_Z; z++) {
-            for (int x = sectorX; x < sectorX + SECTOR_SIZE_X; x++) {
-                boolean exposed = !blocksLight(snapshot.block(x, VoxelWorld.CHUNK_Y, z));
+        int chunkX = floorDiv(x0, VoxelWorld.CHUNK_XZ);
+        int chunkY = y0 / VoxelWorld.CHUNK_Y;
+        int chunkZ = floorDiv(z0, VoxelWorld.CHUNK_XZ);
+        if (chunkLightMapValid &&
+                chunkLightMapX == chunkX && chunkLightMapY == chunkY &&
+                chunkLightMapZ == chunkZ &&
+                chunkLightMapWorldRevision == snapshot.worldRevision &&
+                chunkLightMapSourceRevision == snapshot.sourceRevision &&
+                chunkLightMapDaylight == snapshot.daylightLevel &&
+                chunkLightMapDimension == snapshot.dimensionId) return;
+
+        for (int i = 0; i < CHUNK_LIGHT_VOLUME; i++) chunkLightScratch[i] = 0;
+
+        // Phase A: vertical skylight. Opaque blocks receive the incoming value
+        // for their exposed face, then stop the column; leaves and liquids dim it.
+        for (int z = 0; z < VoxelWorld.CHUNK_XZ; z++) {
+            for (int x = 0; x < VoxelWorld.CHUNK_XZ; x++) {
+                int level = blocksLight(snapshot.block(x, VoxelWorld.CHUNK_Y, z)) ?
+                        0 : snapshot.daylightLevel;
                 for (int y = VoxelWorld.CHUNK_Y - 1; y >= 0; y--) {
                     int index = y * CHUNK_AREA + z * VoxelWorld.CHUNK_XZ + x;
-                    byte id = chunkVoxelScratch[index];
-                    // The exposed top surface itself receives sunlight; the block
-                    // then occludes every cell below it in this column.
-                    if (exposed) chunkLightScratch[index] = (byte)sky;
-                    if (blocksLight(id)) exposed = false;
+                    if (level > 0) setSkyLight(index, level);
+                    int opacity = lightOpacity(chunkVoxelScratch[index]);
+                    if (opacity >= 15) level = 0;
+                    else {
+                        level -= opacity;
+                        if (level < 0) level = 0;
+                    }
                 }
             }
         }
+        propagateLightChannel(true);
 
-        // Spread sky light sideways through windows and doorways. A compact
-        // sector-local BFS visits each transparent voxel at most once.
-        propagateSkyLight(sectorX, sectorZ);
-
-        // Emitters use a bounded breadth-first flood instead of tracing a 3D ray
-        // to every candidate voxel. Each voxel enters the queue at most once per
-        // source, so the work is linear in the sector volume and has no ray cost.
+        // Phase B: block light. Every emitter starts a bounded flood; opacity
+        // is applied on entry to a cell, so walls stop light instead of leaking
+        // from a fabricated seed on the opposite side of a mesh-sector border.
         for (int source = 0; source < snapshot.lightCount; source++) {
             int sx = snapshot.lightX[source] - x0;
             int sy = snapshot.lightY[source] - y0;
             int sz = snapshot.lightZ[source] - z0;
+            int seedX = sx < 0 ? 0 : (sx >= VoxelWorld.CHUNK_XZ ? VoxelWorld.CHUNK_XZ - 1 : sx);
+            int seedY = sy < 0 ? 0 : (sy >= VoxelWorld.CHUNK_Y ? VoxelWorld.CHUNK_Y - 1 : sy);
+            int seedZ = sz < 0 ? 0 : (sz >= VoxelWorld.CHUNK_XZ ? VoxelWorld.CHUNK_XZ - 1 : sz);
+            int distance = Math.abs(seedX - sx) + Math.abs(seedY - sy) + Math.abs(seedZ - sz);
             int radius = snapshot.lightRadius[source] & 255;
+            if (radius <= 0 || distance > radius) continue;
             int multiplier = snapshot.lavaSource[source] ? 2 : 3;
-            if (radius <= 0 || sy < 0 || sy >= VoxelWorld.CHUNK_Y) continue;
-
-            // A source can sit in an adjacent sector. Enter this sector at its
-            // nearest edge, reducing its starting intensity by the distance.
-            int seedX = sx < sectorX ? sectorX :
-                    (sx >= sectorX + SECTOR_SIZE_X ? sectorX + SECTOR_SIZE_X - 1 : sx);
-            int seedZ = sz < sectorZ ? sectorZ :
-                    (sz >= sectorZ + SECTOR_SIZE_Z ? sectorZ + SECTOR_SIZE_Z - 1 : sz);
-            int seedDistance = Math.abs(seedX - sx) + Math.abs(seedZ - sz);
-            if (seedDistance > radius) continue;
-            int level = (radius + 1 - seedDistance) * multiplier;
-            if (level > 14) level = 14;
-            int seedIndex = sy * CHUNK_AREA + seedZ * VoxelWorld.CHUNK_XZ + seedX;
-            if ((chunkLightScratch[seedIndex] & 255) >= level) continue;
-            chunkLightScratch[seedIndex] = (byte)level;
-
-            int area = SECTOR_SIZE_X * SECTOR_SIZE_Z;
-            int head = 0, tail = 0;
-            chunkSkyQueue[tail++] = (short)(sy * area +
-                    (seedZ - sectorZ) * SECTOR_SIZE_X + seedX - sectorX);
-            while (head < tail) {
-                int packed = chunkSkyQueue[head++] & 0xFFFF;
-                int y = packed / area;
-                int rem = packed - y * area;
-                int z = sectorZ + rem / SECTOR_SIZE_X;
-                int x = sectorX + rem % SECTOR_SIZE_X;
-                int from = y * CHUNK_AREA + z * VoxelWorld.CHUNK_XZ + x;
-                int nextLight = (chunkLightScratch[from] & 255) - multiplier;
-                if (nextLight <= 0) continue;
-                for (int direction = 0; direction < 6; direction++) {
-                    int nx = x, ny = y, nz = z;
-                    if (direction == 0) ny++;
-                    else if (direction == 1) ny--;
-                    else if (direction == 2) nx++;
-                    else if (direction == 3) nx--;
-                    else if (direction == 4) nz++;
-                    else nz--;
-                    if (nx < sectorX || nx >= sectorX + SECTOR_SIZE_X ||
-                            nz < sectorZ || nz >= sectorZ + SECTOR_SIZE_Z ||
-                            ny < 0 || ny >= VoxelWorld.CHUNK_Y) continue;
-                    int target = ny * CHUNK_AREA + nz * VoxelWorld.CHUNK_XZ + nx;
-                    if ((chunkLightScratch[target] & 255) >= nextLight) continue;
-                    chunkLightScratch[target] = (byte)nextLight;
-                    if (!blocksLight(chunkVoxelScratch[target]) &&
-                            tail < chunkSkyQueue.length) {
-                        int targetPacked = ny * area +
-                                (nz - sectorZ) * SECTOR_SIZE_X + nx - sectorX;
-                        chunkSkyQueue[tail++] = (short)targetPacked;
-                    }
-                }
+            int level = (radius + 1 - distance) * multiplier;
+            if (level > 15) level = 15;
+            int index = seedY * CHUNK_AREA + seedZ * VoxelWorld.CHUNK_XZ + seedX;
+            if (level > getBlockLight(index)) {
+                setBlockLight(index, level);
+                queueLightCell(index);
             }
+        }
+        propagateLightChannel(false);
+
+        chunkLightMapX = chunkX;
+        chunkLightMapY = chunkY;
+        chunkLightMapZ = chunkZ;
+        chunkLightMapWorldRevision = snapshot.worldRevision;
+        chunkLightMapSourceRevision = snapshot.sourceRevision;
+        chunkLightMapDaylight = snapshot.daylightLevel;
+        chunkLightMapDimension = snapshot.dimensionId;
+        chunkLightMapValid = true;
+    }
+
+    /** Floods one packed nibble channel with a bounded ring queue. */
+    private void propagateLightChannel(boolean skyChannel) {
+        for (int i = 0; i < CHUNK_LIGHT_VOLUME; i++) chunkSkyQueued[i] = 0;
+        lightQueueHead = 0;
+        lightQueueTail = 0;
+        lightQueueCount = 0;
+
+        if (skyChannel) {
+            // Direct sunlight is already in the map. Seed transparent lit cells;
+            // the marker prevents duplicate pending entries but permits a cell
+            // to be queued again if a brighter route reaches it later.
+            for (int i = 0; i < CHUNK_LIGHT_VOLUME; i++) {
+                if (getSkyLight(i) > 1 && lightOpacity(chunkVoxelScratch[i]) < 15)
+                    queueLightCell(i);
+            }
+        }
+
+        while (lightQueueCount > 0) {
+            int packed = chunkSkyQueue[lightQueueHead++] & 0xFFFF;
+            if (lightQueueHead >= CHUNK_LIGHT_VOLUME) lightQueueHead = 0;
+            lightQueueCount--;
+            chunkSkyQueued[packed] = 0;
+
+            int y = packed / CHUNK_AREA;
+            int rem = packed - y * CHUNK_AREA;
+            int z = rem / VoxelWorld.CHUNK_XZ;
+            int x = rem - z * VoxelWorld.CHUNK_XZ;
+            int level = skyChannel ? getSkyLight(packed) : getBlockLight(packed);
+            if (level <= 1) continue;
+
+            int next = level - 1;
+            if (y + 1 < VoxelWorld.CHUNK_Y)
+                spreadLightTo(packed + CHUNK_AREA, next, skyChannel);
+            if (y > 0)
+                spreadLightTo(packed - CHUNK_AREA, next, skyChannel);
+            if (x + 1 < VoxelWorld.CHUNK_XZ)
+                spreadLightTo(packed + 1, next, skyChannel);
+            if (x > 0)
+                spreadLightTo(packed - 1, next, skyChannel);
+            if (z + 1 < VoxelWorld.CHUNK_XZ)
+                spreadLightTo(packed + VoxelWorld.CHUNK_XZ, next, skyChannel);
+            if (z > 0)
+                spreadLightTo(packed - VoxelWorld.CHUNK_XZ, next, skyChannel);
         }
     }
 
-    private void propagateSkyLight(int sectorX, int sectorZ) {
-        int area = SECTOR_SIZE_X * SECTOR_SIZE_Z;
-        int volume = area * VoxelWorld.CHUNK_Y;
-        int head = 0, tail = 0;
-
-        // Reset only the active sector. The queue stores each sector voxel once,
-        // so its fixed capacity is sufficient even when many columns are sunlit.
-        for (int i = 0; i < volume; i++) chunkSkyQueued[i] = 0;
-
-        // Do not enqueue every directly sunlit voxel: most of those cells have
-        // nothing darker to illuminate. Seed only the lit boundary of a darker
-        // transparent region (cave mouths, windows and door openings).
-        for (int y = 0; y < VoxelWorld.CHUNK_Y; y++) {
-            int row = y * CHUNK_AREA;
-            for (int z = sectorZ; z < sectorZ + SECTOR_SIZE_Z; z++) {
-                for (int x = sectorX; x < sectorX + SECTOR_SIZE_X; x++) {
-                    int index = row + z * VoxelWorld.CHUNK_XZ + x;
-                    int light = chunkLightScratch[index] & 255;
-                    if (light <= 2 || blocksLight(chunkVoxelScratch[index])) continue;
-                    int packed = y * area + (z - sectorZ) * SECTOR_SIZE_X + x - sectorX;
-                    if (hasDarkerSkyNeighbor(x, y, z, sectorX, sectorZ, light)) {
-                        chunkSkyQueued[packed] = 1;
-                        chunkSkyQueue[tail++] = (short)packed;
-                    }
-                }
-            }
-        }
-
-        while (head < tail) {
-            int packed = chunkSkyQueue[head++] & 0xFFFF;
-            int y = packed / area;
-            int rem = packed - y * area;
-            int z = sectorZ + rem / SECTOR_SIZE_X;
-            int x = sectorX + rem % SECTOR_SIZE_X;
-            int sourceIndex = y * CHUNK_AREA + z * VoxelWorld.CHUNK_XZ + x;
-            int nextLight = (chunkLightScratch[sourceIndex] & 255) - 1;
-            if (nextLight <= 1) continue;
-
-            for (int direction = 0; direction < 6; direction++) {
-                int nx = x, ny = y, nz = z;
-                if (direction == 0) ny++;
-                else if (direction == 1) ny--;
-                else if (direction == 2) nx++;
-                else if (direction == 3) nx--;
-                else if (direction == 4) nz++;
-                else nz--;
-                if (nx < sectorX || nx >= sectorX + SECTOR_SIZE_X ||
-                        nz < sectorZ || nz >= sectorZ + SECTOR_SIZE_Z ||
-                        ny < 0 || ny >= VoxelWorld.CHUNK_Y) continue;
-
-                int targetIndex = ny * CHUNK_AREA + nz * VoxelWorld.CHUNK_XZ + nx;
-                if ((chunkLightScratch[targetIndex] & 255) >= nextLight) continue;
-                chunkLightScratch[targetIndex] = (byte)nextLight;
-                if (!blocksLight(chunkVoxelScratch[targetIndex])) {
-                    int targetPacked = ny * area +
-                            (nz - sectorZ) * SECTOR_SIZE_X + nx - sectorX;
-                    if (chunkSkyQueued[targetPacked] == 0) {
-                        chunkSkyQueued[targetPacked] = 1;
-                        // Every packed voxel is queued at most once, hence tail
-                        // cannot exceed volume and no propagation is silently lost.
-                        chunkSkyQueue[tail++] = (short)targetPacked;
-                    }
-                }
-            }
-        }
+    private void spreadLightTo(int target, int incoming, boolean skyChannel) {
+        int opacity = lightOpacity(chunkVoxelScratch[target]);
+        int level = incoming - opacity;
+        if (level <= 0) return;
+        int old = skyChannel ? getSkyLight(target) : getBlockLight(target);
+        if (level <= old) return;
+        if (skyChannel) setSkyLight(target, level);
+        else setBlockLight(target, level);
+        if (opacity < 15) queueLightCell(target);
     }
 
-    private boolean hasDarkerSkyNeighbor(int x, int y, int z,
-            int sectorX, int sectorZ, int light) {
-        if (y + 1 < VoxelWorld.CHUNK_Y &&
-                !blocksLight(chunkVoxelScratch[(y + 1) * CHUNK_AREA +
-                        z * VoxelWorld.CHUNK_XZ + x]) &&
-                (chunkLightScratch[(y + 1) * CHUNK_AREA +
-                        z * VoxelWorld.CHUNK_XZ + x] & 255) < light - 1) return true;
-        if (y > 0 &&
-                !blocksLight(chunkVoxelScratch[(y - 1) * CHUNK_AREA +
-                        z * VoxelWorld.CHUNK_XZ + x]) &&
-                (chunkLightScratch[(y - 1) * CHUNK_AREA +
-                        z * VoxelWorld.CHUNK_XZ + x] & 255) < light - 1) return true;
-        if (x + 1 < sectorX + SECTOR_SIZE_X &&
-                !blocksLight(chunkVoxelScratch[y * CHUNK_AREA +
-                        z * VoxelWorld.CHUNK_XZ + x + 1]) &&
-                (chunkLightScratch[y * CHUNK_AREA +
-                        z * VoxelWorld.CHUNK_XZ + x + 1] & 255) < light - 1) return true;
-        if (x > sectorX &&
-                !blocksLight(chunkVoxelScratch[y * CHUNK_AREA +
-                        z * VoxelWorld.CHUNK_XZ + x - 1]) &&
-                (chunkLightScratch[y * CHUNK_AREA +
-                        z * VoxelWorld.CHUNK_XZ + x - 1] & 255) < light - 1) return true;
-        if (z + 1 < sectorZ + SECTOR_SIZE_Z &&
-                !blocksLight(chunkVoxelScratch[y * CHUNK_AREA +
-                        (z + 1) * VoxelWorld.CHUNK_XZ + x]) &&
-                (chunkLightScratch[y * CHUNK_AREA +
-                        (z + 1) * VoxelWorld.CHUNK_XZ + x] & 255) < light - 1) return true;
-        if (z > sectorZ &&
-                !blocksLight(chunkVoxelScratch[y * CHUNK_AREA +
-                        (z - 1) * VoxelWorld.CHUNK_XZ + x]) &&
-                (chunkLightScratch[y * CHUNK_AREA +
-                        (z - 1) * VoxelWorld.CHUNK_XZ + x] & 255) < light - 1) return true;
-        return false;
+    private void queueLightCell(int index) {
+        if (chunkSkyQueued[index] != 0 || lightQueueCount >= CHUNK_LIGHT_VOLUME) return;
+        chunkSkyQueued[index] = 1;
+        chunkSkyQueue[lightQueueTail++] = (short)index;
+        if (lightQueueTail >= CHUNK_LIGHT_VOLUME) lightQueueTail = 0;
+        lightQueueCount++;
+    }
+
+    private int lightOpacity(byte id) {
+        if (id == Block.AIR || id == Block.FIRE || id == Block.TORCH ||
+                id == Block.GLASS || Block.isFlower(id) || Block.isDoor(id) ||
+                id == Block.PORTAL || id == Block.END_PORTAL) return 0;
+        if (id == Block.LEAVES) return 1;
+        if (id == Block.WATER) return 2;
+        if (id == Block.LAVA) return 1;
+        return 15;
     }
 
     private boolean blocksLight(byte id) {
-        if (id == Block.AIR || id == Block.FIRE || id == Block.TORCH ||
-                id == Block.GLASS || Block.isFlower(id) || Block.isFluid(id) ||
-                Block.isDoor(id)) return false;
-        // Leaves attenuate light rather than behaving like a full opaque cube.
-        return id != Block.LEAVES;
+        return lightOpacity(id) >= 15;
     }
 
-    /** Uses ambient daylight directly without touching the light map when disabled. */
+    private void setSkyLight(int index, int level) {
+        if (level > 15) level = 15;
+        chunkLightScratch[index] = (byte)((chunkLightScratch[index] & 0x0F) | (level << 4));
+    }
+
+    private void setBlockLight(int index, int level) {
+        if (level > 15) level = 15;
+        chunkLightScratch[index] = (byte)((chunkLightScratch[index] & 0xF0) | level);
+    }
+
+    private int getSkyLight(int index) {
+        return (chunkLightScratch[index] >>> 4) & 15;
+    }
+
+    private int getBlockLight(int index) {
+        return chunkLightScratch[index] & 15;
+    }
+
+    /** Converts the two independent channels into the brightness used by M3G vertex colors. */
     private int chunkLightLevel(ChunkBuildSnapshot snapshot, int localIndex) {
-        return lightingEnabled ? (chunkLightScratch[localIndex] & 255) : snapshot.daylightLevel;
+        if (!lightingEnabled) return snapshot.daylightLevel;
+        int sky = getSkyLight(localIndex);
+        int block = getBlockLight(localIndex);
+        return sky > block ? sky : block;
+    }
+
+    /** Sample the air/block immediately outside a face, like the DS face-light lookup. */
+    private int chunkFaceLightLevel(ChunkBuildSnapshot snapshot, int x, int y, int z, int face) {
+        int nx = x, ny = y, nz = z;
+        if (face == 0) ny++;
+        else if (face == 1) nx--;
+        else if (face == 2) nx++;
+        else if (face == 3) nz--;
+        else if (face == 4) nz++;
+        else ny--;
+        if (nx >= 0 && nx < VoxelWorld.CHUNK_XZ &&
+                ny >= 0 && ny < VoxelWorld.CHUNK_Y &&
+                nz >= 0 && nz < VoxelWorld.CHUNK_XZ) {
+            int index = ny * CHUNK_AREA + nz * VoxelWorld.CHUNK_XZ + nx;
+            return chunkLightLevel(snapshot, index);
+        }
+        if (face == 0 && ny == VoxelWorld.CHUNK_Y &&
+                !blocksLight(snapshot.block(nx, ny, nz))) return snapshot.daylightLevel;
+        int own = y * CHUNK_AREA + z * VoxelWorld.CHUNK_XZ + x;
+        return chunkLightLevel(snapshot, own);
     }
 
     private int renderWorldTile(int dimensionId, byte id, int face, int metadata) {
@@ -3784,6 +3782,8 @@ final class ChunkRenderer {
         final byte[] metadata = new byte[VoxelWorld.CHUNK_XZ * VoxelWorld.CHUNK_Y * VoxelWorld.CHUNK_XZ];
         int dimensionId;
         int daylightLevel = 3;
+        int worldRevision;
+        int sourceRevision;
         final int[] lightX = new int[MAX_CHUNK_TORCHES];
         final int[] lightY = new int[MAX_CHUNK_TORCHES];
         final int[] lightZ = new int[MAX_CHUNK_TORCHES];
@@ -4082,22 +4082,13 @@ final class ChunkRenderer {
         }
 
         private int litShade(int face, int lightLevel) {
-            // Six smooth brightness bands. The lower bands retain visible
-            // texture detail, while daylight is brighter without clipping.
-            int band;
-            if (lightLevel <= 2) band = 0;
-            else if (lightLevel <= 4) band = 1;
-            else if (lightLevel <= 6) band = 2;
-            else if (lightLevel <= 8) band = 3;
-            else if (lightLevel <= 10) band = 4;
-            else band = 5;
-
-            int[] top = { 55, 82, 109, 136, 169, 214 };
-            int[] side = { 44, 66, 88, 111, 139, 178 };
-            int[] bottom = { 32, 49, 66, 83, 105, 137 };
-            if (face == 0) return top[band];
-            if (face == 5) return bottom[band];
-            return side[band];
+            if (lightLevel < 0) lightLevel = 0;
+            if (lightLevel > 15) lightLevel = 15;
+            int brightness = LIGHT_CURVE[lightLevel];
+            // Directional face shading is applied after the 16-level curve.
+            if (face == 5) return brightness * 58 / 100;
+            if (face != 0) return brightness * 80 / 100;
+            return brightness;
         }
 
         private void vertex(int x, int y, int z, int u, int v, int shade) {
