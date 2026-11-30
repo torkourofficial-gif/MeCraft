@@ -1448,7 +1448,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         }
         if (!autosavePending || now < nextAutosaveAt) return;
         copyInventoryToWorld();
-        requestAutosave();
+        world.save();
         autosavePending = false;
         nextAutosaveAt = now + 60000L;
     }
@@ -2755,7 +2755,10 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         renderer.updateDayNight(world);
         renderer.updateCamera(world, cameraPitch);
         copyInventoryToWorld();
-        requestAutosave();
+        world.save();
+        autosaveWorld = world;
+        nextAutosaveAt = System.currentTimeMillis() + 60000L;
+        autosavePending = false;
     }
 
     private void openFurnace(int x,int y,int z) {
