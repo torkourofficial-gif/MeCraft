@@ -3435,31 +3435,10 @@ final class ChunkRenderer {
                 }
             }
         }
-        propagateLightChannel(true);
+        propagateLightChannel(true, null, x0, y0, z0);
 
-        // Phase B: block light. Every emitter starts a bounded flood; opacity
-        // is applied on entry to a cell, so walls stop light instead of leaking
-        // from a fabricated seed on the opposite side of a mesh-sector border.
-        for (int source = 0; source < snapshot.lightCount; source++) {
-            int sx = snapshot.lightX[source] - x0;
-            int sy = snapshot.lightY[source] - y0;
-            int sz = snapshot.lightZ[source] - z0;
-            int seedX = sx < 0 ? 0 : (sx >= VoxelWorld.CHUNK_XZ ? VoxelWorld.CHUNK_XZ - 1 : sx);
-            int seedY = sy < 0 ? 0 : (sy >= VoxelWorld.CHUNK_Y ? VoxelWorld.CHUNK_Y - 1 : sy);
-            int seedZ = sz < 0 ? 0 : (sz >= VoxelWorld.CHUNK_XZ ? VoxelWorld.CHUNK_XZ - 1 : sz);
-            int distance = Math.abs(seedX - sx) + Math.abs(seedY - sy) + Math.abs(seedZ - sz);
-            int radius = snapshot.lightRadius[source] & 255;
-            if (radius <= 0 || distance > radius) continue;
-            int multiplier = snapshot.lavaSource[source] ? 2 : 3;
-            int level = (radius + 1 - distance) * multiplier;
-            if (level > 15) level = 15;
-            int index = seedY * CHUNK_AREA + seedZ * VoxelWorld.CHUNK_XZ + seedX;
-            if (level > getBlockLight(index)) {
-                setBlockLight(index, level);
-                queueLightCell(index);
-            }
-        }
-        propagateLightChannel(false);
+        // Phase B: seed all block emitters before starting their bounded flood.
+        propagateLightChannel(false, snapshot, x0, y0, z0);
 
         chunkLightMapX = chunkX;
         chunkLightMapY = chunkY;
@@ -3472,7 +3451,8 @@ final class ChunkRenderer {
     }
 
     /** Floods one packed nibble channel with a bounded ring queue. */
-    private void propagateLightChannel(boolean skyChannel) {
+    private void propagateLightChannel(boolean skyChannel, ChunkBuildSnapshot snapshot,
+            int x0, int y0, int z0) {
         for (int i = 0; i < CHUNK_LIGHT_VOLUME; i++) chunkSkyQueued[i] = 0;
         lightQueueHead = 0;
         lightQueueTail = 0;
@@ -3485,6 +3465,37 @@ final class ChunkRenderer {
             for (int i = 0; i < CHUNK_LIGHT_VOLUME; i++) {
                 if (getSkyLight(i) > 1 && lightOpacity(chunkVoxelScratch[i]) < 15)
                     queueLightCell(i);
+            }
+        } else if (snapshot != null) {
+            for (int source = 0; source < snapshot.lightCount; source++) {
+                int sx = snapshot.lightX[source] - x0;
+                int sy = snapshot.lightY[source] - y0;
+                int sz = snapshot.lightZ[source] - z0;
+                int seedX = sx < 0 ? 0 : (sx >= VoxelWorld.CHUNK_XZ ? VoxelWorld.CHUNK_XZ - 1 : sx);
+                int seedY = sy < 0 ? 0 : (sy >= VoxelWorld.CHUNK_Y ? VoxelWorld.CHUNK_Y - 1 : sy);
+                int seedZ = sz < 0 ? 0 : (sz >= VoxelWorld.CHUNK_XZ ? VoxelWorld.CHUNK_XZ - 1 : sz);
+                int distance = Math.abs(seedX - sx) + Math.abs(seedY - sy) + Math.abs(seedZ - sz);
+                int radius = snapshot.lightRadius[source] & 255;
+                if (radius <= 0 || distance > radius) continue;
+                // A neighboring chunk may illuminate this border, but a solid
+                // boundary voxel must stop it before it enters the local chunk.
+                if (sx < 0 && blocksLight(snapshot.block(-1, seedY, seedZ))) continue;
+                if (sx >= VoxelWorld.CHUNK_XZ &&
+                        blocksLight(snapshot.block(VoxelWorld.CHUNK_XZ, seedY, seedZ))) continue;
+                if (sy < 0 && blocksLight(snapshot.block(seedX, -1, seedZ))) continue;
+                if (sy >= VoxelWorld.CHUNK_Y &&
+                        blocksLight(snapshot.block(seedX, VoxelWorld.CHUNK_Y, seedZ))) continue;
+                if (sz < 0 && blocksLight(snapshot.block(seedX, seedY, -1))) continue;
+                if (sz >= VoxelWorld.CHUNK_XZ &&
+                        blocksLight(snapshot.block(seedX, seedY, VoxelWorld.CHUNK_XZ))) continue;
+                int multiplier = snapshot.lavaSource[source] ? 2 : 3;
+                int level = (radius + 1 - distance) * multiplier;
+                if (level > 15) level = 15;
+                int index = seedY * CHUNK_AREA + seedZ * VoxelWorld.CHUNK_XZ + seedX;
+                if (level > getBlockLight(index)) {
+                    setBlockLight(index, level);
+                    queueLightCell(index);
+                }
             }
         }
 
