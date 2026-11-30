@@ -1666,14 +1666,16 @@ final class ChunkRenderer {
         boolean torchChanged = world.changedOldId == Block.TORCH || changedNow == Block.TORCH ||
                 world.changedOldId == Block.LAVA || changedNow == Block.LAVA ||
                 world.changedOldId == Block.FIRE || changedNow == Block.FIRE ||
-                world.changedOldId == Block.FURNACE || changedNow == Block.FURNACE;
+                world.changedOldId == Block.FURNACE || changedNow == Block.FURNACE ||
+                (lightingEnabled &&
+                 lightOpacity(world.changedOldId) != lightOpacity(changedNow));
         int minChunkX = torchChanged ? floorDiv(x - TORCH_LIGHT_RADIUS, VoxelWorld.CHUNK_XZ) :
                 cx - (lx == 0 ? 1 : 0);
         int maxChunkX = torchChanged ? floorDiv(x + TORCH_LIGHT_RADIUS, VoxelWorld.CHUNK_XZ) :
                 cx + (lx == VoxelWorld.CHUNK_XZ - 1 ? 1 : 0);
-        int minChunkY = torchChanged ? floorDiv(y - TORCH_LIGHT_RADIUS, VoxelWorld.CHUNK_Y) :
+        int minChunkY = torchChanged ? floorDiv(y - LAVA_LIGHT_RADIUS, VoxelWorld.CHUNK_Y) :
                 cy - (ly == 0 ? 1 : 0);
-        int maxChunkY = torchChanged ? floorDiv(y + TORCH_LIGHT_RADIUS, VoxelWorld.CHUNK_Y) :
+        int maxChunkY = torchChanged ? floorDiv(y + LAVA_LIGHT_RADIUS, VoxelWorld.CHUNK_Y) :
                 cy + (ly == VoxelWorld.CHUNK_Y - 1 ? 1 : 0);
         int minChunkZ = torchChanged ? floorDiv(z - TORCH_LIGHT_RADIUS, VoxelWorld.CHUNK_XZ) :
                 cz - (lz == 0 ? 1 : 0);
