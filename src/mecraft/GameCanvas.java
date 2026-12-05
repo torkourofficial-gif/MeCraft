@@ -49,6 +49,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private static final int FURNACE_INVENTORY = 24;
     private static final int SURVIVAL_INVENTORY = 25;
     private static final int WORLD_OPTIONS = 26;
+    private static final int PLAYER_DEBUG = 27;
     private static final int PLAYER_INVENTORY_SLOTS = 36;
     private static final int PLAYER_MAIN_SLOTS = 27;
     private static final int CONTROL_LOOK_UP = 0, CONTROL_LOOK_DOWN = 1;
@@ -134,6 +135,13 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private int debugMenuSequence;
     private int debugItemScroll;
     private int settingsSelection;
+    private int debugPlayerSelection;
+    private int debugPlayerSkin;
+    private int debugPlayerPose;
+    private int debugArmorMaterial = -1;
+    private int debugArmorPart;
+    private InventoryPlayerPreview debugPlayerPreview;
+    private int debugPreviewSkin = -1;
     private int touchSetupSelection;
     private int language = Language.ENGLISH;
     private int cameraSensitivity = 2;
@@ -3825,6 +3833,23 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     public synchronized void keyPressed(int keyCode) {
         if (endPortalTransitionPending) return;
+        if (state == PLAYER_DEBUG) {
+            int action = gameAction(keyCode);
+            if (keyCode == KEY_NUM0 || keyCode == KEY_POUND) {
+                state = SETTINGS;
+            } else if (keyCode == KEY_NUM2 || action == UP) {
+                debugPlayerSelection = (debugPlayerSelection + 3) % 4;
+            } else if (keyCode == KEY_NUM8 || action == DOWN) {
+                debugPlayerSelection = (debugPlayerSelection + 1) % 4;
+            } else if (keyCode == KEY_NUM4 || action == LEFT) {
+                changeDebugPlayerOption(-1);
+            } else if (keyCode == KEY_NUM6 || action == RIGHT ||
+                    keyCode == KEY_NUM5 || action == FIRE) {
+                changeDebugPlayerOption(1);
+            }
+            repaint();
+            return;
+        }
         if (state == DEBUG_ITEMS) {
             int action = gameAction(keyCode);
             if (keyCode == KEY_NUM0 || keyCode == KEY_POUND) {
@@ -4002,10 +4027,10 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (state == SETTINGS) {
             int action = gameAction(keyCode);
             if (keyCode == KEY_NUM2 || action == UP) {
-                settingsSelection = (settingsSelection + 9) % 10;
+                settingsSelection = (settingsSelection + 10) % 11;
                 repaint();
             } else if (keyCode == KEY_NUM8 || action == DOWN) {
-                settingsSelection = (settingsSelection + 1) % 10;
+                settingsSelection = (settingsSelection + 1) % 11;
                 repaint();
             } else if (settingsSelection == 0 && (keyCode == KEY_NUM4 || action == LEFT)) changeFrameRate(-1);
             else if (settingsSelection == 0 && (keyCode == KEY_NUM6 || action == RIGHT)) changeFrameRate(1);
@@ -4041,6 +4066,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 if (renderer != null) renderer.setLightingEnabled(lightingEnabled);
                 saveSettings();
                 repaint();
+            } else if (settingsSelection == 10 && (keyCode == KEY_NUM5 || action == FIRE)) {
+                openPlayerDebug();
             }
             else if (keyCode == KEY_NUM0 || keyCode == KEY_POUND) {
                 state = MENU;
@@ -5125,6 +5152,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         else if (state == WORLD_DELETE) drawWorldDelete(g);
         else if (state == WORLD_CREATE) drawWorldCreate(g);
         else if (state == SETTINGS) drawSettings(g);
+        else if (state == PLAYER_DEBUG) drawPlayerDebug(g);
         else if (state == CONTROLS) drawControls(g);
         else if (state == SKIN_SELECT) drawSkinSelect(g);
         else if (state == DEBUG_ITEMS) drawDebugItems(g);
@@ -6272,7 +6300,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         drawDirtBackground(g);
         int panelY = Math.max(5, (h - 278) / 2);
         int panelHeight = Math.min(h - panelY - 6, 278);
-        int rowStep = Math.min(22, Math.max(11, (panelHeight - 54) / 10));
+        int rowStep = Math.min(22, Math.max(10, (panelHeight - 54) / 11));
         int firstRowY = panelY + 32;
         drawInsetPanel(g, 12, panelY, w - 24, panelHeight);
         g.setColor(255, 244, 200);
@@ -6300,6 +6328,89 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 firstRowY + rowStep * 8, settingsSelection == 8);
         drawMenuItem(g, "Iluminación: " + (lightingEnabled ? "Activada" : "Desactivada"),
                 firstRowY + rowStep * 9, settingsSelection == 9);
+        drawMenuItem(g, "Debug del jugador",
+                firstRowY + rowStep * 10, settingsSelection == 10);
+    }
+
+    private void openPlayerDebug() {
+        debugPlayerSelection = 0;
+        debugPlayerPose = 0;
+        debugArmorMaterial = -1;
+        debugArmorPart = 0;
+        debugPlayerSkin = selectedPlayerSkin;
+        debugPlayerPreview = null;
+        debugPreviewSkin = -1;
+        state = PLAYER_DEBUG;
+        repaint();
+    }
+
+    private void changeDebugPlayerOption(int delta) {
+        if (debugPlayerSelection == 0) {
+            debugPlayerSkin = (debugPlayerSkin + delta + 5) % 5;
+            debugPlayerPreview = null;
+            debugPreviewSkin = -1;
+        } else if (debugPlayerSelection == 1) {
+            debugPlayerPose = (debugPlayerPose + delta + 4) % 4;
+        } else if (debugPlayerSelection == 2) {
+            debugArmorMaterial += delta;
+            if (debugArmorMaterial < -1) debugArmorMaterial = 4;
+            if (debugArmorMaterial > 4) debugArmorMaterial = -1;
+        } else {
+            debugArmorPart = (debugArmorPart + delta + 5) % 5;
+        }
+    }
+
+    private void drawPlayerDebug(Graphics g) {
+        int w = getWidth(), h = getHeight();
+        drawDirtBackground(g);
+        int panelY = Math.max(5, (h - 220) / 2);
+        int panelHeight = Math.min(h - panelY - 6, 220);
+        drawInsetPanel(g, 7, panelY, w - 14, panelHeight);
+        g.setColor(255, 244, 200);
+        g.drawString("DEBUG PLAYER", w / 2, panelY + 8, Graphics.TOP | Graphics.HCENTER);
+        String[] poses = new String[] { "Idle", "Walk", "Airborne", "Attack" };
+        String[] materials = new String[] { "None", "Leather", "Chain", "Iron", "Diamond", "Gold" };
+        String[] parts = new String[] { "All", "Helmet", "Chest", "Legs", "Boots" };
+        int rowY = panelY + 32, step = 24;
+        drawMenuItem(g, "Skin: " + debugPlayerSkin, rowY, debugPlayerSelection == 0);
+        drawMenuItem(g, "Anim: " + poses[debugPlayerPose], rowY + step, debugPlayerSelection == 1);
+        drawMenuItem(g, "Armor: " + materials[debugArmorMaterial + 1], rowY + step * 2,
+                debugPlayerSelection == 2);
+        drawMenuItem(g, "Part: " + parts[debugArmorPart], rowY + step * 3,
+                debugPlayerSelection == 3);
+        try {
+            if (debugPlayerPreview == null || debugPreviewSkin != debugPlayerSkin) {
+                debugPlayerPreview = new InventoryPlayerPreview(GameAssets.playerSkin(debugPlayerSkin), 72, 112);
+                debugPreviewSkin = debugPlayerSkin;
+            }
+            int[] armor = new int[4];
+            if (debugArmorMaterial >= 0) {
+                int[] bases = new int[] { ItemCatalog.LEATHER_HELMET, ItemCatalog.CHAIN_HELMET,
+                    ItemCatalog.IRON_HELMET, ItemCatalog.DIAMOND_HELMET, ItemCatalog.GOLD_HELMET };
+                int base = bases[debugArmorMaterial];
+                if (debugArmorPart == 0) {
+                    for (int i = 0; i < 4; i++) armor[i] = base + i;
+                } else armor[debugArmorPart - 1] = base + debugArmorPart - 1;
+            }
+            debugPlayerPreview.setArmor(armor);
+            debugPlayerPreview.setDebugPose(debugPlayerPose, (int)(System.currentTimeMillis() / 100L));
+            Graphics3D graphics3D = Graphics3D.getInstance();
+            graphics3D.bindTarget(g);
+            try {
+                int previewX = Math.max(w / 2 + 12, w - 92);
+                graphics3D.setViewport(previewX, panelY + 52, 72, 112);
+                debugPlayerPreview.render(graphics3D);
+            } finally {
+                graphics3D.releaseTarget();
+            }
+        } catch (Throwable ignored) {
+            g.setColor(255, 255, 255);
+            g.drawString("Preview unavailable", w / 2, panelY + 120,
+                    Graphics.TOP | Graphics.HCENTER);
+        }
+        g.setColor(230, 230, 230);
+        g.drawString("2/8 select  4/6 change  0 back", w / 2,
+                panelY + panelHeight - 18, Graphics.TOP | Graphics.HCENTER);
     }
 
     private void drawControls(Graphics g) {
