@@ -36,26 +36,13 @@ final class InventoryPlayerPreview {
 
     void setArmor(int[] equipped) {
         if (equipped == null) return;
+        boolean changed = false;
         for (int slot = 0; slot < 4; slot++) {
             int itemId = slot < equipped.length ? equipped[slot] : 0;
-            if (armorIds[slot] == itemId) continue;
+            if (armorIds[slot] != itemId) changed = true;
             armorIds[slot] = itemId;
-            int material = -1;
-            if (itemId >= ItemCatalog.LEATHER_HELMET && itemId <= ItemCatalog.LEATHER_BOOTS) material = 0;
-            else if (itemId >= ItemCatalog.CHAIN_HELMET && itemId <= ItemCatalog.CHAIN_BOOTS) material = 1;
-            else if (itemId >= ItemCatalog.IRON_HELMET && itemId <= ItemCatalog.IRON_BOOTS) material = 2;
-            else if (itemId >= ItemCatalog.DIAMOND_HELMET && itemId <= ItemCatalog.DIAMOND_BOOTS) material = 3;
-            else if (itemId >= ItemCatalog.GOLD_HELMET && itemId <= ItemCatalog.GOLD_BOOTS) material = 4;
-            if (material < 0) {
-                player.setArmorTexture(slot, null);
-            } else {
-                try {
-                    player.setArmorTexture(slot, PlayerModel.sharedArmorTexture(material));
-                } catch (java.io.IOException missingTexture) {
-                    player.setArmorTexture(slot, null);
-                }
-            }
         }
+        if (changed) player.setArmorItems(equipped);
     }
 
     /** Debug pose preview: 0 idle, 1 walk, 2 airborne, 3 action swing. */
