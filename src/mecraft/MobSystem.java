@@ -150,7 +150,12 @@ final class MobSystem {
             mob.chasing = false;
             if (mob.attackDelay > 0) mob.attackDelay--;
             if (mob.type == GHAST || (mob.type == BLAZE && blazeShouldFly(mob, world))) {
-                updateGhast(mob, world);
+                if (world.mode == 1) {
+                    mob.chasing = false;
+                    wander(mob, 90);
+                    mob.x += (float)Math.sin(mob.age * 0.025f) * 0.006f;
+                    mob.z += (float)Math.cos(mob.age * 0.021f) * 0.006f;
+                } else updateGhast(mob, world);
                 if (updatePose) animate(mob);
                 mob.root.setTranslation(mob.x, mob.y, mob.z);
                 float scale = mob.type == GHAST ? 4.0f : 1.0f;
@@ -159,7 +164,11 @@ final class MobSystem {
                 continue;
             }
             if (mob.type == ENDERMAN) {
-                if (!mob.endermanAngry && isPlayerLookingAtEnderman(world, mob, lookX, lookY, lookZ))
+                if (world.mode == 1) {
+                    mob.endermanAngry = false;
+                    mob.chasing = false;
+                    wander(mob, 90);
+                } else if (!mob.endermanAngry && isPlayerLookingAtEnderman(world, mob, lookX, lookY, lookZ))
                     mob.endermanAngry = true;
                 if (mob.endermanAngry) {
                     float dx = world.playerX - mob.x;
@@ -177,6 +186,20 @@ final class MobSystem {
                     wander(mob, 90);
                 }
             } else if (isHostile(mob.type)) {
+                if (world.mode == 1) {
+                    mob.chasing = false;
+                    if (mob.type == CREEPER && mob.fuseTicks > 0) {
+                        mob.fuseTicks++;
+                        if (mob.fuseTicks >= 30) {
+                            world.explode(mob.x, mob.y + 0.7f, mob.z, 3.0f, drops);
+                            beginDeath(mob);
+                            continue;
+                        }
+                    } else {
+                        mob.fuseTicks = 0;
+                        wander(mob, 90);
+                    }
+                } else {
                 float dx = world.playerX - mob.x;
                 float dz = world.playerZ - mob.z;
                 float distanceSquared = dx * dx + dz * dz;
@@ -216,6 +239,7 @@ final class MobSystem {
                 } else {
                     if (mob.type == CREEPER && mob.fuseTicks > 0) mob.fuseTicks--;
                     wander(mob, 90);
+                }
                 }
             } else {
                 wander(mob, 58);
@@ -332,6 +356,35 @@ final class MobSystem {
             }
         }
         return 1;
+    }
+
+    /** Ignite the creeper directly under the crosshair without damaging it. */
+    boolean igniteCreeper(VoxelWorld world, float dirX, float dirY, float dirZ) {
+        if (worldSeed != world.seed) reset(world);
+        float ox = world.playerX, oy = world.playerY + 1.62f, oz = world.playerZ;
+        int closest = -1;
+        float closestDistance = 4.0f;
+        for (int i = 0; i < mobs.length; i++) {
+            Mob mob = mobs[i];
+            if (mob == null || !mob.alive || mob.dying || mob.type != CREEPER) continue;
+            float width = mobWidth(mob);
+            float along = rayBox(ox, oy, oz, dirX, dirY, dirZ,
+                    mob.x - width * 0.5f, mob.y, mob.z - width * 0.5f,
+                    mob.x + width * 0.5f, mob.y + mobHeight(mob), mob.z + width * 0.5f);
+            if (along >= 0.0f && along <= closestDistance) {
+                closest = i;
+                closestDistance = along;
+            }
+        }
+        if (closest < 0 || blocked(world, ox, oy, oz, dirX, dirY, dirZ, closestDistance))
+            return false;
+        Mob creeper = mobs[closest];
+        if (creeper.fuseTicks > 0) return false;
+        creeper.fuseTicks = 1;
+        creeper.attackDelay = 30;
+        creeper.chasing = false;
+        creeper.fleeTicks = 0;
+        return true;
     }
 
     void damageFromExplosion(VoxelWorld world, float x, float y, float z, float radius) {
@@ -1071,7 +1124,7 @@ final class MobSystem {
                         ball.active = false; ball.root.setRenderingEnable(false); break;
                     }
                 }
-            } else {
+            } else if (world.mode == 0) {
                 float dx = ball.x - world.playerX;
                 float dy = ball.y - (world.playerY + 1.0f);
                 float dz = ball.z - world.playerZ;
@@ -1770,7 +1823,8 @@ final class MobSystem {
             float dx = arrow.x - world.playerX;
             float dy = arrow.y - targetY;
             float dz = arrow.z - world.playerZ;
-            if (!arrow.playerOwned && dx * dx + dy * dy + dz * dz < 0.30f * 0.30f) {
+            if (world.mode == 0 && !arrow.playerOwned &&
+                    dx * dx + dy * dy + dz * dz < 0.30f * 0.30f) {
                 if (damage < 2) damage = 2;
                 arrow.active = false;
             } else if (world.isSolidAt(bx, by, bz) || arrow.life > 70 || by < 0) {
