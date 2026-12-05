@@ -5795,9 +5795,10 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                     title = null;
                     if (renderer != null) { renderer = null; System.gc(); }
                     world = new VoxelWorld(seed, 0, VoxelWorld.SIZE_INFINITE,
-            armorInventoryLoaded = false;
-            for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++) equippedArmor[armorSlot] = 0;
                             VoxelWorld.TYPE_STANDARD);
+                    armorInventoryLoaded = false;
+                    for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++)
+                        equippedArmor[armorSlot] = 0;
                     world.setLanTrackingEnabled(true);
                     world.clearLanChanges();
                     world.difficulty = VoxelWorld.DIFFICULTY_NORMAL;
