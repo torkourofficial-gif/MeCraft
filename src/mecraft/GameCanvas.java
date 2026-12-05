@@ -107,6 +107,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private static final int ARMOR_HELMET = 0, ARMOR_CHEST = 1, ARMOR_LEGS = 2, ARMOR_BOOTS = 3;
     private static final int ARMOR_SAVE_MAGIC = 0x4D434941;
     private final int[] equippedArmor = new int[4];
+    private boolean armorInventoryLoaded;
     private final int[] playerSlotItems = new int[PLAYER_INVENTORY_SLOTS];
     private final int[] playerInventoryPickupCapacity = new int[ItemCatalog.COUNT];
     private final int[] playerSlotCounts = new int[PLAYER_INVENTORY_SLOTS];
@@ -1141,6 +1142,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private void loadBedSpawn() {
         hasBedSpawn = false;
         if (world == null || world.saveStoreName == null) return;
+        armorInventoryLoaded = true;
         RecordStore rs = null;
         try {
             rs = RecordStore.openRecordStore(bedSpawnStoreName(), false);
@@ -3196,6 +3198,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             }
         } catch (Exception ignored) { }
         finally { if (rs != null) try { rs.closeRecordStore(); } catch (Exception ignored) { } }
+        armorInventoryLoaded = true;
         if (loaded) reconcilePlayerInventorySlots();
         return loaded;
     }
@@ -3287,6 +3290,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     private int totalArmorPoints() {
+        if (!armorInventoryLoaded && world != null) loadPlayerInventorySlots();
         int points = 0;
         for (int i = 0; i < equippedArmor.length; i++) points += armorPointsForItem(equippedArmor[i]);
         return Math.min(20, points);
