@@ -3609,6 +3609,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             float lookYaw = -22.0f + (selectedColumn - 4) * 5.0f;
             float lookPitch = (selectedRow - 1) * 4.0f;
             inventoryPlayerPreview.lookAt(lookYaw, lookPitch);
+            inventoryPlayerPreview.setArmor(equippedArmor);
             Graphics3D graphics3D = Graphics3D.getInstance();
             graphics3D.bindTarget(g);
             try {
