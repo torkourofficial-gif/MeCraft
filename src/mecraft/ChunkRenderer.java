@@ -277,6 +277,8 @@ final class ChunkRenderer {
     private boolean playerVisible = true;
     private float thirdPersonDistance = 3.8f;
     private PlayerModel playerModel;
+    private final int[] playerArmorIds = new int[] { -1, -1, -1, -1 };
+    private final Texture2D[] armorTextures = new Texture2D[5];
     private final PlayerModel[] lanPlayerModels = new PlayerModel[LanProtocol.MAX_PLAYERS];
     private final float[] lanPlayerX = new float[LanProtocol.MAX_PLAYERS];
     private final float[] lanPlayerY = new float[LanProtocol.MAX_PLAYERS];
@@ -1098,6 +1100,7 @@ final class ChunkRenderer {
             scene.removeChild(playerModel.root);
         }
         playerModel = new PlayerModel(image);
+        for (int i = 0; i < playerArmorIds.length; i++) playerArmorIds[i] = -1;
         playerModel.attachCamera(externalCameraPivot);
         scene.addChild(playerModel.root);
         playerModel.root.setRenderingEnable(cameraMode != 0);
@@ -1109,6 +1112,48 @@ final class ChunkRenderer {
         }
     }
 
+
+    /** Applies the equipped armor pieces to the matching biped UV regions. */
+    void setPlayerArmor(int[] armorIds) {
+        if (armorIds == null || playerModel == null) return;
+        for (int slot = 0; slot < 4; slot++) {
+            int itemId = slot < armorIds.length ? armorIds[slot] : 0;
+            if (playerArmorIds[slot] == itemId) continue;
+            playerArmorIds[slot] = itemId;
+            int material = armorMaterialIndex(itemId);
+            if (material < 0) {
+                playerModel.setArmorTexture(slot, null);
+                continue;
+            }
+            if (armorTextures[material] == null) {
+                String file = material == 0 ? "cloth_1.png" :
+                        (material == 1 ? "chain_1.png" :
+                        (material == 2 ? "iron_1.png" :
+                        (material == 3 ? "diamond_1.png" : "gold_1.png")));
+                try {
+                    Image image = GameAssets.image(file);
+                    Texture2D texture = new Texture2D(new Image2D(Image2D.RGBA, image));
+                    texture.setFiltering(Texture2D.FILTER_NEAREST, Texture2D.FILTER_NEAREST);
+                    texture.setWrapping(Texture2D.WRAP_CLAMP, Texture2D.WRAP_CLAMP);
+                    armorTextures[material] = texture;
+                } catch (IOException missingTexture) {
+                    // Chain armor is intentionally optional; a missing texture
+                    // must never prevent the player model or world from loading.
+                    armorTextures[material] = null;
+                }
+            }
+            playerModel.setArmorTexture(slot, armorTextures[material]);
+        }
+    }
+
+    private int armorMaterialIndex(int itemId) {
+        if (itemId >= ItemCatalog.LEATHER_HELMET && itemId <= ItemCatalog.LEATHER_BOOTS) return 0;
+        if (itemId >= ItemCatalog.CHAIN_HELMET && itemId <= ItemCatalog.CHAIN_BOOTS) return 1;
+        if (itemId >= ItemCatalog.IRON_HELMET && itemId <= ItemCatalog.IRON_BOOTS) return 2;
+        if (itemId >= ItemCatalog.DIAMOND_HELMET && itemId <= ItemCatalog.DIAMOND_BOOTS) return 3;
+        if (itemId >= ItemCatalog.GOLD_HELMET && itemId <= ItemCatalog.GOLD_BOOTS) return 4;
+        return -1;
+    }
 
     /** Creates and animates a remote avatar using the same biped rig as third/second person. */
     void updateLanPlayer(int playerId, int skinIndex, float x, float y, float z,
