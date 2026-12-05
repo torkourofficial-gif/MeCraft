@@ -104,6 +104,9 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         Block.LEAVES, Block.COAL, Block.IRON, Block.TORCH
     };
     private final int[] inventory = new int[ItemCatalog.COUNT];
+    private static final int ARMOR_HELMET = 0, ARMOR_CHEST = 1, ARMOR_LEGS = 2, ARMOR_BOOTS = 3;
+    private static final int ARMOR_SAVE_MAGIC = 0x4D434941;
+    private final int[] equippedArmor = new int[4];
     private final int[] playerSlotItems = new int[PLAYER_INVENTORY_SLOTS];
     private final int[] playerInventoryPickupCapacity = new int[ItemCatalog.COUNT];
     private final int[] playerSlotCounts = new int[PLAYER_INVENTORY_SLOTS];
@@ -1034,6 +1037,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (world == null || world.mode != 0 || world.health <= 0) return;
         if (world.difficulty == VoxelWorld.DIFFICULTY_PEACEFUL) amount /= 2;
         if (amount <= 0) return;
+        int armor = totalArmorPoints();
+        if (armor > 0) amount = Math.max(1, (amount * (25 - armor) + 24) / 25);
         world.health -= amount;
         if (world.health < 0) world.health = 0;
         hurtTicks = 10;
@@ -3172,6 +3177,14 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                         playerSlotItems[i] = id;
                         playerSlotCounts[i] = count;
                     }
+                    for (int i = 0; i < equippedArmor.length; i++) equippedArmor[i] = 0;
+                    if (in.available() >= 4 + equippedArmor.length * 4 &&
+                            in.readInt() == ARMOR_SAVE_MAGIC) {
+                        for (int i = 0; i < equippedArmor.length; i++) {
+                            int id = in.readInt();
+                            equippedArmor[i] = armorSlotForItem(id) == i ? id : 0;
+                        }
+                    }
                     loaded = true;
                 }
                 in.close();
@@ -3246,6 +3259,56 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         for (int i = 0; i < 9; i++) hotbar[i] = playerSlotItems[27 + i];
     }
 
+    private int armorSlotForItem(int id) {
+        if (id >= ItemCatalog.LEATHER_HELMET && id <= ItemCatalog.GOLD_BOOTS) {
+            int offset = id - ItemCatalog.LEATHER_HELMET;
+            int material = offset / 4;
+            int piece = offset % 4;
+            // Item IDs are grouped by material: leather, chain, iron, diamond, gold.
+            if (material >= 0 && material <= 4) return piece;
+        }
+        return -1;
+    }
+
+    private int armorPointsForItem(int id) {
+        int slot = armorSlotForItem(id);
+        if (slot < 0) return 0;
+        int material = (id - ItemCatalog.LEATHER_HELMET) / 4;
+        if (material == 0) return slot == ARMOR_CHEST ? 3 : (slot == ARMOR_LEGS ? 2 : 1);
+        if (material == 1 || material == 2 || material == 4)
+            return slot == ARMOR_CHEST ? 5 : (slot == ARMOR_LEGS ? 4 : (slot == ARMOR_HELMET ? 2 : 1));
+        return slot == ARMOR_CHEST ? 8 : (slot == ARMOR_LEGS ? 6 : (slot == ARMOR_HELMET ? 3 : 3));
+    }
+
+    private int totalArmorPoints() {
+        int points = 0;
+        for (int i = 0; i < equippedArmor.length; i++) points += armorPointsForItem(equippedArmor[i]);
+        return Math.min(20, points);
+    }
+
+    private boolean equipSelectedArmor() {
+        int source = playerInventoryHeldItem > 0 ? -1 : playerInventorySelection;
+        int id = source < 0 ? playerInventoryHeldItem :
+                (source >= 0 && source < PLAYER_INVENTORY_SLOTS ? playerSlotItems[source] : 0);
+        int amount = source < 0 ? playerInventoryHeldCount :
+                (source >= 0 && source < PLAYER_INVENTORY_SLOTS ? playerSlotCounts[source] : 0);
+        int armorSlot = armorSlotForItem(id);
+        if (armorSlot < 0 || amount <= 0) return false;
+        int previous = equippedArmor[armorSlot];
+        equippedArmor[armorSlot] = id;
+        if (source < 0) {
+            playerInventoryHeldItem = previous;
+            playerInventoryHeldCount = previous == 0 ? 0 : 1;
+        } else {
+            playerSlotItems[source] = previous;
+            playerSlotCounts[source] = previous == 0 ? 0 : 1;
+        }
+        savePlayerInventorySlots();
+        repaint();
+        return true;
+    }
+
+
     private void savePlayerInventorySlots() {
         if (world == null || world.saveStoreName == null) return;
         RecordStore rs = null;
@@ -3257,6 +3320,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 out.writeInt(playerSlotItems[i]);
                 out.writeInt(playerSlotCounts[i]);
             }
+            out.writeInt(ARMOR_SAVE_MAGIC);
+            for (int i = 0; i < equippedArmor.length; i++) out.writeInt(equippedArmor[i]);
             out.flush();
             byte[] data = bytes.toByteArray();
             rs = RecordStore.openRecordStore(playerInventoryStoreName(), true);
@@ -3435,6 +3500,11 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             if (playerInventoryHeldCount > 1)
                 drawOutlinedCount(g, Integer.toString(playerInventoryHeldCount), x + 16, y + 16,
                         Graphics.RIGHT | Graphics.BOTTOM);
+        }
+        // Four dedicated armor slots are already drawn in inventory.png beside the player preview.
+        for (int armorSlot = 0; armorSlot < 4; armorSlot++) {
+            int armorId = equippedArmor[armorSlot];
+            if (armorId > 0) drawIcon(g, armorId, left + 8, top + 8 + armorSlot * 18, false);
         }
         drawInventoryPlayerPreview(g, left, top);
         // Controls hint sits just below the inventory panel.
@@ -3966,6 +4036,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             else if (keyCode == KEY_NUM8 || action == DOWN) movePlayerInventorySelection(9);
             else if (keyCode == KEY_NUM4 || action == LEFT) movePlayerInventorySelection(-1);
             else if (keyCode == KEY_NUM6 || action == RIGHT) movePlayerInventorySelection(1);
+            else if (keyCode == KEY_NUM3) equipSelectedArmor();
             else if (keyCode == KEY_NUM5 || action == FIRE) clickPlayerInventorySlot();
             repaint();
             return;
@@ -6405,6 +6476,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         g.drawLine(centerX - 4, centerY, centerX + 4, centerY);
         g.drawLine(centerX, centerY - 4, centerX, centerY + 4);
         if (world.mode == 0) {
+            drawArmor(g);
             drawHearts(g);
             if (cameraUnderwater()) drawBubbles(g);
         }
@@ -6457,6 +6529,21 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (filled > 0) {
             g.setColor(218, 52, 139);
             g.fillRect(left, 18, filled, 8);
+        }
+    }
+
+    private void drawArmor(Graphics g) {
+        int points = totalArmorPoints();
+        if (points <= 0) return;
+        int y = getHeight() - 41;
+        for (int i = 0; i < 10; i++) {
+            int x = getWidth() / 2 - 91 + i * 8;
+            if (iconsTexture != null && iconsTexture.getWidth() >= 61 && iconsTexture.getHeight() >= 18) {
+                int remaining = points - i * 2;
+                int tileX = remaining >= 2 ? 34 : (remaining == 1 ? 43 : 25);
+                g.drawRegion(iconsTexture, tileX, 9, 9, 9, Sprite.TRANS_NONE,
+                        x, y, Graphics.TOP | Graphics.LEFT);
+            }
         }
     }
 
