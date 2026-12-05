@@ -106,6 +106,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private final int[] inventory = new int[ItemCatalog.COUNT];
     private static final int ARMOR_HELMET = 0, ARMOR_CHEST = 1, ARMOR_LEGS = 2, ARMOR_BOOTS = 3;
     private static final int ARMOR_SAVE_MAGIC = 0x4D434941;
+    private static final int SURVIVAL_SLOTS_SAVE_MAGIC = 0x4D435356;
     private final int[] equippedArmor = new int[4];
     private boolean armorInventoryLoaded;
     private boolean playerInventorySlotsInitialized;
@@ -3238,6 +3239,17 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                             equippedArmor[i] = armorSlotForItem(id) == i ? id : 0;
                         }
                     }
+                    // In Survival, the slot record is authoritative. This prevents
+                    // the legacy aggregate inventory saved in the world header from
+                    // recreating Creative-only backpack contents on the next load.
+                    if (in.available() >= 4 && in.readInt() == SURVIVAL_SLOTS_SAVE_MAGIC) {
+                        for (int id = 0; id < inventory.length; id++) inventory[id] = 0;
+                        for (int slot = 0; slot < PLAYER_INVENTORY_SLOTS; slot++) {
+                            int id = playerSlotItems[slot], count = playerSlotCounts[slot];
+                            if (id > 0 && id < inventory.length && count > 0)
+                                inventory[id] += count;
+                        }
+                    }
                     loaded = true;
                 }
                 in.close();
@@ -3395,6 +3407,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             }
             out.writeInt(ARMOR_SAVE_MAGIC);
             for (int i = 0; i < equippedArmor.length; i++) out.writeInt(equippedArmor[i]);
+            if (world.mode == 0) out.writeInt(SURVIVAL_SLOTS_SAVE_MAGIC);
             out.flush();
             byte[] data = bytes.toByteArray();
             rs = RecordStore.openRecordStore(playerInventoryStoreName(), true);
