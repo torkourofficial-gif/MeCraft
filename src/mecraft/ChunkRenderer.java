@@ -1115,24 +1115,13 @@ final class ChunkRenderer {
     /** Applies the equipped armor pieces to the matching biped UV regions. */
     void setPlayerArmor(int[] armorIds) {
         if (armorIds == null || playerModel == null) return;
+        boolean changed = false;
         for (int slot = 0; slot < 4; slot++) {
             int itemId = slot < armorIds.length ? armorIds[slot] : 0;
-            if (playerArmorIds[slot] == itemId) continue;
+            if (playerArmorIds[slot] != itemId) changed = true;
             playerArmorIds[slot] = itemId;
-            int material = armorMaterialIndex(itemId);
-            if (material < 0) {
-                playerModel.setArmorTexture(slot, null);
-                continue;
-            }
-            Texture2D texture = null;
-            try {
-                texture = PlayerModel.sharedArmorTexture(material);
-            } catch (IOException missingTexture) {
-                // Chain armor is intentionally optional; a missing texture
-                // must never prevent the player model or world from loading.
-            }
-            playerModel.setArmorTexture(slot, texture);
         }
+        if (changed) playerModel.setArmorItems(armorIds);
     }
 
     private int armorMaterialIndex(int itemId) {
