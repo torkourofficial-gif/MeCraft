@@ -1237,7 +1237,7 @@ final class MobSystem {
         } else {
             mob.walkAmount = 0.0f;
         }
-        float ground = solidGround(world, floor(mob.x), floor(mob.z)) + 1.0f;
+        float ground = solidGround(world, floor(mob.x), floor(mob.z), floor(mob.y)) + 1.0f;
         if (mob.verticalVelocity != 0.0f || mob.y > ground) {
             mob.y += mob.verticalVelocity;
             mob.verticalVelocity *= 0.98f;
@@ -1285,8 +1285,14 @@ final class MobSystem {
         return true;
     }
 
-    private int solidGround(VoxelWorld world, int x, int z) {
-        int y = world.surfaceY(x, z);
+    /**
+     * Find support only at or below the mob's current feet. Using surfaceY()
+     * here selects the highest block in the whole column, so a low ceiling or
+     * roof can incorrectly become the mob's "ground" and teleport it upward.
+     */
+    private int solidGround(VoxelWorld world, int x, int z, int startY) {
+        int y = startY;
+        if (y >= VoxelWorld.HEIGHT) y = VoxelWorld.HEIGHT - 1;
         while (y > 0 && !Block.solid(world.get(x, y, z))) y--;
         return y;
     }
