@@ -60,11 +60,14 @@ final class InventoryPlayerPreview {
 
     /** Debug pose preview: 0 idle, 1 walk, 2 airborne, 3 action swing. */
     void setDebugPose(int pose, int tick) {
-        boolean moving = pose == 1;
-        boolean airborne = pose == 2;
-        player.update(0.0f, -1.0f, 0.0f, -22.0f, 0.0f, moving ? 1.0f : 0.0f,
-                0.0f, 1.0f, moving, airborne, true);
-        if (pose == 3) {
+        boolean moving = pose == 1 || pose == 2;
+        boolean airborne = pose == 3;
+        int repeats = pose == 2 ? 3 : 1;
+        for (int i = 0; i < repeats; i++) {
+            player.update(0.0f, -1.0f, 0.0f, -22.0f, 0.0f,
+                    moving ? 1.0f : 0.0f, 0.0f, 1.0f, moving, airborne, true);
+        }
+        if (pose == 4) {
             player.swingAction();
             for (int i = 0; i < tick % 9; i++) player.tickActionAnimation();
         }
