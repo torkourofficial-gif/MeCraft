@@ -51,8 +51,8 @@ final class ChunkRenderer {
     private static final int CHUNK_LIGHT_VOLUME = CHUNK_AREA * VoxelWorld.CHUNK_Y;
     // Beta-style 16-step curve: gradual dark-to-bright transitions without per-face array allocations.
     private static final int[] LIGHT_CURVE = {
-        51, 55, 59, 63, 68, 74, 80, 88,
-        96, 107, 119, 134, 153, 177, 210, 255
+        78, 84, 90, 97, 105, 114, 124, 136,
+        149, 164, 181, 199, 218, 235, 247, 255
     };
     private static final float CHUNK_RADIUS = 12.0f;
     private static final float HELD_BLOCK_SCALE = 0.4f;
