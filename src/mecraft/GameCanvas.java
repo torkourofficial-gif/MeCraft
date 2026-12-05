@@ -932,6 +932,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         gameUpdateStage = "actualizando cámara";
         try {
             renderer.updateFieldOfView(sprinting);
+            renderer.setPlayerArmor(equippedArmor);
             renderer.updateCamera(world, cameraPitch);
             renderer.setHurtCameraRoll(hurtCameraRoll());
             reportedSubsystemFailures &= ~UPDATE_FAILURE_CAMERA;
