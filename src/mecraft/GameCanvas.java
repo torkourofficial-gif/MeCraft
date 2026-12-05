@@ -6635,6 +6635,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     private void drawArmor(Graphics g) {
         int points = totalArmorPoints();
+        if (points <= 0) return;
         int y = getHeight() - 41;
         for (int i = 0; i < 10; i++) {
             int x = getWidth() / 2 - 91 + i * 8;
