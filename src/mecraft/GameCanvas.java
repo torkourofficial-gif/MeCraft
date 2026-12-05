@@ -869,6 +869,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         gameUpdateStage = "actualizando objetos del mundo";
         int pickedItem = 0;
         try {
+            ensurePlayerInventorySlotsInitialized();
             updatePlayerInventoryPickupCapacity();
             pickedItem = renderer.updateDroppedItems(world, inventory,
                     playerInventoryPickupCapacity, playerPhysics, world.mode == 1);
