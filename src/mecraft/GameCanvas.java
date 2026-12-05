@@ -1184,6 +1184,11 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 }
             }
         }
+        for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++) {
+            int armorId = equippedArmor[armorSlot];
+            if (armorId > 0 && renderer.spawnDroppedStack(armorId, 1, bx, by, bz))
+                equippedArmor[armorSlot] = 0;
+        }
         reconcilePlayerInventorySlots();
         renderer.refreshDroppedItems();
         savePlayerInventorySlots();
@@ -3275,9 +3280,10 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (slot < 0) return 0;
         int material = (id - ItemCatalog.LEATHER_HELMET) / 4;
         if (material == 0) return slot == ARMOR_CHEST ? 3 : (slot == ARMOR_LEGS ? 2 : 1);
-        if (material == 1 || material == 2 || material == 4)
-            return slot == ARMOR_CHEST ? 5 : (slot == ARMOR_LEGS ? 4 : (slot == ARMOR_HELMET ? 2 : 1));
-        return slot == ARMOR_CHEST ? 8 : (slot == ARMOR_LEGS ? 6 : (slot == ARMOR_HELMET ? 3 : 3));
+        if (material == 1) return slot == ARMOR_CHEST ? 5 : (slot == ARMOR_LEGS ? 4 : (slot == ARMOR_HELMET ? 2 : 1));
+        if (material == 2) return slot == ARMOR_CHEST ? 6 : (slot == ARMOR_LEGS ? 5 : (slot == ARMOR_HELMET ? 2 : 2));
+        if (material == 3) return slot == ARMOR_CHEST ? 8 : (slot == ARMOR_LEGS ? 6 : 3);
+        return slot == ARMOR_CHEST ? 5 : (slot == ARMOR_LEGS ? 3 : (slot == ARMOR_HELMET ? 2 : 1));
     }
 
     private int totalArmorPoints() {
@@ -3334,7 +3340,10 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     private void openSurvivalInventory() {
         if (state != PLAYING || world == null || world.mode != 0) return;
-        if (!loadPlayerInventorySlots()) buildPlayerInventorySlots();
+        if (!loadPlayerInventorySlots()) {
+            for (int i = 0; i < equippedArmor.length; i++) equippedArmor[i] = 0;
+            buildPlayerInventorySlots();
+        }
         playerInventorySelection = clamp(world.selectedSlot, 0, 8) + 27;
         playerInventoryHeldItem = 0;
         playerInventoryHeldCount = 0;
@@ -3509,7 +3518,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         drawInventoryPlayerPreview(g, left, top);
         // Controls hint sits just below the inventory panel.
         g.setColor(35, 35, 35);
-        g.drawString(Language.text("5 mover  # cerrar  * crafteo"),
+        g.drawString(Language.text("3 equipar  5 mover  # cerrar  * crafteo"),
                 w / 2, top + 168, Graphics.TOP | Graphics.HCENTER);
     }
 
