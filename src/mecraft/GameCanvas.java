@@ -3452,11 +3452,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         for (int slot = 0; slot < 9; slot++) {
             int id = hotbar[slot];
             if (id <= 0 || id >= ItemCatalog.COUNT || remaining[id] <= 0) continue;
-            boolean duplicate = false;
-            for (int before = 0; before < slot; before++)
-                if (playerSlotItems[27 + before] == id) duplicate = true;
-            if (duplicate) continue;
-            int amount = ItemCatalog.isTool(id) ? 1 : Math.min(ItemCatalog.maxStack(id), remaining[id]);
+            int amount = ItemCatalog.isTool(id) ? 1 :
+                    Math.min(ItemCatalog.maxStack(id), remaining[id]);
             playerSlotItems[27 + slot] = id;
             playerSlotCounts[27 + slot] = amount;
             remaining[id] -= amount;
