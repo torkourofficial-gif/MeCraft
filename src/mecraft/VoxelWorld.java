@@ -2626,6 +2626,8 @@ final class VoxelWorld {
             in.readUTF();
             byte[] tail = new byte[in.available()];
             in.readFully(tail);
+            if (previousMode == 1 && mode == 0)
+                tail = trimLegacyInventoryTailToHotbar(tail);
             ByteArrayOutputStream headerBytes = new ByteArrayOutputStream(oldHeader.length + 8);
             DataOutputStream header = new DataOutputStream(headerBytes);
             header.writeInt(format);
@@ -2661,6 +2663,48 @@ final class VoxelWorld {
             return false;
         } finally {
             if (store != null) try { store.closeRecordStore(); } catch (RecordStoreException ignored) { }
+        }
+    }
+
+    /**
+     * Legacy fallback for worlds that predate the inventory-slot sidecar.
+     * The world header stores aggregate item counts, so keep only counts for
+     * item types present in the nine saved hotbar entries.
+     */
+    private static byte[] trimLegacyInventoryTailToHotbar(byte[] tail) {
+        try {
+            DataInputStream input = new DataInputStream(new ByteArrayInputStream(tail));
+            int dimension = input.readUnsignedByte();
+            int selected = input.readUnsignedByte();
+            int length = input.readUnsignedShort();
+            if (length <= 0 || length > ItemCatalog.COUNT) return tail;
+            int[] counts = new int[length];
+            for (int i = 0; i < length; i++) counts[i] = input.readUnsignedByte();
+            int[] quickbar = new int[9];
+            for (int i = 0; i < quickbar.length; i++) quickbar[i] = input.readUnsignedByte();
+            int[] allowed = new int[length];
+            for (int i = 0; i < quickbar.length; i++) {
+                int id = quickbar[i];
+                if (id > Block.AIR && id < length)
+                    allowed[id] = ItemCatalog.maxStack(id);
+            }
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream(tail.length);
+            DataOutputStream output = new DataOutputStream(bytes);
+            output.writeByte(dimension);
+            output.writeByte(selected);
+            output.writeShort(length);
+            for (int i = 0; i < length; i++)
+                output.writeByte(allowed[i] == 0 ? 0 : Math.min(counts[i], allowed[i]));
+            for (int i = 0; i < quickbar.length; i++) output.writeByte(quickbar[i]);
+            byte[] remainder = new byte[input.available()];
+            input.readFully(remainder);
+            output.write(remainder);
+            output.flush();
+            input.close();
+            output.close();
+            return bytes.toByteArray();
+        } catch (Exception ignored) {
+            return tail;
         }
     }
 
