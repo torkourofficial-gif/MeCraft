@@ -1260,6 +1260,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             stage = "generando el terreno";
             loadingMessage = Language.text("Generando terreno...");
             world = new VoxelWorld(seed, mode, size, type);
+            armorInventoryLoaded = false;
+            for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++) equippedArmor[armorSlot] = 0;
             world.difficulty = difficulty < VoxelWorld.DIFFICULTY_PEACEFUL || difficulty > VoxelWorld.DIFFICULTY_HARD ? VoxelWorld.DIFFICULTY_NORMAL : difficulty;
             stage = "inicializando inventario y posición";
             world.worldName = name == null || name.trim().length() == 0 ? "Mundo" : name.trim();
@@ -1342,6 +1344,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         try {
             if (renderer != null) { renderer = null; System.gc(); }
             world = saved;
+            armorInventoryLoaded = false;
+            for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++) equippedArmor[armorSlot] = 0;
             loadBedSpawn();
             world.health = clamp(world.health, 0, 20);
             playerPhysics.reset();
@@ -5791,6 +5795,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                     title = null;
                     if (renderer != null) { renderer = null; System.gc(); }
                     world = new VoxelWorld(seed, 0, VoxelWorld.SIZE_INFINITE,
+            armorInventoryLoaded = false;
+            for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++) equippedArmor[armorSlot] = 0;
                             VoxelWorld.TYPE_STANDARD);
                     world.setLanTrackingEnabled(true);
                     world.clearLanChanges();
