@@ -2640,12 +2640,11 @@ final class VoxelWorld {
             header.write(tail);
             header.flush();
             byte[] updatedHeader = headerBytes.toByteArray();
-            store.setRecord(1, updatedHeader, 0, updatedHeader.length);
-
-            // Creative -> Survival in world settings happens before GameCanvas
-            // has loaded the world, so trim the per-world slot sidecar here too.
+            // Trim first: if the sidecar cannot be updated, leave the world
+            // header untouched rather than publishing a half-applied mode change.
             if (previousMode == 1 && mode == 0 &&
                     !trimSavedPlayerInventoryToHotbar(storeName)) return false;
+            store.setRecord(1, updatedHeader, 0, updatedHeader.length);
 
             ByteArrayOutputStream infoBytes = new ByteArrayOutputStream(48);
             DataOutputStream info = new DataOutputStream(infoBytes);
