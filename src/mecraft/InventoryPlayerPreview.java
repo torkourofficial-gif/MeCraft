@@ -58,6 +58,18 @@ final class InventoryPlayerPreview {
         }
     }
 
+    /** Debug pose preview: 0 idle, 1 walk, 2 airborne, 3 action swing. */
+    void setDebugPose(int pose, int tick) {
+        boolean moving = pose == 1;
+        boolean airborne = pose == 2;
+        player.update(0.0f, -1.0f, 0.0f, -22.0f, 0.0f, moving ? 1.0f : 0.0f,
+                0.0f, 1.0f, moving, airborne, true);
+        if (pose == 3) {
+            player.swingAction();
+            for (int i = 0; i < tick % 9; i++) player.tickActionAnimation();
+        }
+    }
+
     void resize(int width, int height) {
         if (width > 0 && height > 0)
             camera.setPerspective(42.0f, (float)width / (float)height, 0.1f, 16.0f);
