@@ -5482,17 +5482,19 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             int row = (y - (h / 2 - 75 + 40) + 13) / 27;
             if (row >= 0 && row < 3) { pauseSelection = row; activateSelection(); }
         } else if (state == SETTINGS) {
-            int panelY = Math.max(8, (h - 242) / 2);
-            int panelHeight = Math.min(h - panelY - 6, 242);
-            int rowStep = Math.min(22, Math.max(13, (panelHeight - 54) / 8));
+            int panelY = Math.max(5, (h - 278) / 2);
+            int panelHeight = Math.min(h - panelY - 6, 278);
+            int rowStep = Math.min(22, Math.max(10, (panelHeight - 54) / 11));
             int row = (y - (panelY + 32) + rowStep / 2) / rowStep;
-            if (row >= 0 && row < 8) {
+            if (row >= 0 && row < 11) {
                 settingsSelection = row;
-                if (row == 3 || row == 5 || row == 6 || row == 7) keyPressed(KEY_NUM5);
+                if (row == 3 || row == 5 || row == 6 || row == 7 || row == 9 || row == 10)
+                    keyPressed(KEY_NUM5);
                 else if (row == 4) changeLanguage();
                 else if (row == 0) changeFrameRate(1);
                 else if (row == 1) changeSensitivity(1);
                 else if (row == 2) changeRenderDistance(1);
+                else if (row == 8) changeGameVolume(10);
             } else if (y > h - 28) state = MENU;
         } else if (state == WORLD_DELETE) {
             int buttonW = Math.min(76, (w - 44) / 2);
@@ -6371,7 +6373,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         String[] poses = new String[] { "Idle", "Walk", "Run", "Jump", "Attack" };
         String[] materials = new String[] { "None", "Leather", "Chain", "Iron", "Diamond", "Gold" };
         String[] parts = new String[] { "All", "Helmet", "Chest", "Legs", "Boots" };
-        int rowY = panelY + 32, step = 24;
+        int rowY = panelY + 30, step = 20;
         drawMenuItem(g, "Skin: " + debugPlayerSkin, rowY, debugPlayerSelection == 0);
         drawMenuItem(g, "Anim: " + poses[debugPlayerPose], rowY + step, debugPlayerSelection == 1);
         drawMenuItem(g, "Armor: " + materials[debugArmorMaterial + 1], rowY + step * 2,
@@ -6397,8 +6399,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             Graphics3D graphics3D = Graphics3D.getInstance();
             graphics3D.bindTarget(g);
             try {
-                int previewX = Math.max(w / 2 + 12, w - 92);
-                graphics3D.setViewport(previewX, panelY + 52, 72, 112);
+                int previewX = (w - 72) / 2;
+                graphics3D.setViewport(previewX, panelY + 116, 72, 88);
                 debugPlayerPreview.render(graphics3D);
             } finally {
                 graphics3D.releaseTarget();
