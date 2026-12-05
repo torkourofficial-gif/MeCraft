@@ -12,6 +12,7 @@ final class InventoryPlayerPreview {
     private final World world = new World();
     private final Camera camera = new Camera();
     private final PlayerModel player;
+    private final int[] armorIds = new int[] { -1, -1, -1, -1 };
 
     InventoryPlayerPreview(Image skin, int width, int height) {
         player = new PlayerModel(skin);
@@ -31,6 +32,30 @@ final class InventoryPlayerPreview {
         world.addChild(light);
         player.update(0.0f, -1.0f, 0.0f, -22.0f, 0.0f, 0.0f,
                 0.0f, 1.0f, false, false, true);
+    }
+
+    void setArmor(int[] equipped) {
+        if (equipped == null) return;
+        for (int slot = 0; slot < 4; slot++) {
+            int itemId = slot < equipped.length ? equipped[slot] : 0;
+            if (armorIds[slot] == itemId) continue;
+            armorIds[slot] = itemId;
+            int material = -1;
+            if (itemId >= ItemCatalog.LEATHER_HELMET && itemId <= ItemCatalog.LEATHER_BOOTS) material = 0;
+            else if (itemId >= ItemCatalog.CHAIN_HELMET && itemId <= ItemCatalog.CHAIN_BOOTS) material = 1;
+            else if (itemId >= ItemCatalog.IRON_HELMET && itemId <= ItemCatalog.IRON_BOOTS) material = 2;
+            else if (itemId >= ItemCatalog.DIAMOND_HELMET && itemId <= ItemCatalog.DIAMOND_BOOTS) material = 3;
+            else if (itemId >= ItemCatalog.GOLD_HELMET && itemId <= ItemCatalog.GOLD_BOOTS) material = 4;
+            if (material < 0) {
+                player.setArmorTexture(slot, null);
+            } else {
+                try {
+                    player.setArmorTexture(slot, PlayerModel.sharedArmorTexture(material));
+                } catch (java.io.IOException missingTexture) {
+                    player.setArmorTexture(slot, null);
+                }
+            }
+        }
     }
 
     void resize(int width, int height) {
