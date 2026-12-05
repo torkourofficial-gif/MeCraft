@@ -2686,7 +2686,7 @@ final class VoxelWorld {
             for (int i = 0; i < quickbar.length; i++) {
                 int id = quickbar[i];
                 if (id > Block.AIR && id < length)
-                    allowed[id] = ItemCatalog.maxStack(id);
+                    allowed[id] += ItemCatalog.maxStack(id);
             }
             ByteArrayOutputStream bytes = new ByteArrayOutputStream(tail.length);
             DataOutputStream output = new DataOutputStream(bytes);
