@@ -3370,6 +3370,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private void openSurvivalInventory() {
         if (state != PLAYING || world == null || world.mode != 0) return;
         ensurePlayerInventorySlotsInitialized();
+        reconcilePlayerInventorySlots();
         playerInventorySelection = clamp(world.selectedSlot, 0, 8) + 27;
         playerInventoryHeldItem = 0;
         playerInventoryHeldCount = 0;
@@ -3608,15 +3609,11 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         int recipeCount = Crafting.count(workbench);
         if (recipeSelection < 0 || recipeSelection >= recipeCount) return;
         if (!workbench && Crafting.requiresWorkbench(recipeSelection)) return;
-        int output = Crafting.OUTPUT[recipeSelection];
-        int slot = hotbarIndex(output);
-        if (slot < 0) slot = emptyHotbarIndex();
-        // The inventory is count-based, while the hotbar is only a quick-access
-        // mapping. A full hotbar must never prevent crafting or consume ingredients.
-        if (slot < 0) slot = clamp(world.selectedSlot, 0, hotbar.length - 1);
         if (!Crafting.craft(recipeSelection, inventory, world.mode == 1)) return;
-        hotbar[slot] = output;
-        world.selectedSlot = slot;
+        // Route crafted output through the same stable-slot allocator as pickups.
+        ensurePlayerInventorySlotsInitialized();
+        reconcilePlayerInventorySlots();
+        savePlayerInventorySlots();
         copyInventoryToWorld();
         repaint();
     }
