@@ -2622,7 +2622,7 @@ final class VoxelWorld {
             in.readUnsignedByte();
             int noise = in.readUnsignedByte();
             int seed = in.readInt();
-            in.readByte();
+            int previousMode = in.readByte();
             in.readUTF();
             byte[] tail = new byte[in.available()];
             in.readFully(tail);
@@ -2642,6 +2642,11 @@ final class VoxelWorld {
             byte[] updatedHeader = headerBytes.toByteArray();
             store.setRecord(1, updatedHeader, 0, updatedHeader.length);
 
+            // Creative -> Survival in world settings happens before GameCanvas
+            // has loaded the world, so trim the per-world slot sidecar here too.
+            if (previousMode == 1 && mode == 0 &&
+                    !trimSavedPlayerInventoryToHotbar(storeName)) return false;
+
             ByteArrayOutputStream infoBytes = new ByteArrayOutputStream(48);
             DataOutputStream info = new DataOutputStream(infoBytes);
             info.writeInt(0x4D434249);
@@ -2658,6 +2663,64 @@ final class VoxelWorld {
         } finally {
             if (store != null) try { store.closeRecordStore(); } catch (RecordStoreException ignored) { }
         }
+    }
+
+    /**
+     * Removes the 27 backpack slots from a saved Creative inventory while
+     * preserving the nine hotbar slots and equipped armor in its sidecar.
+     */
+    private static boolean trimSavedPlayerInventoryToHotbar(String worldStoreName) {
+        if (worldStoreName == null) return false;
+        String sidecar = "mciv" + Integer.toHexString(worldStoreName.hashCode());
+        RecordStore inventoryStore = null;
+        try {
+            inventoryStore = RecordStore.openRecordStore(sidecar, false);
+            if (inventoryStore.getNumRecords() <= 0) return true;
+            byte[] oldData = inventoryStore.getRecord(1);
+            DataInputStream input = new DataInputStream(new ByteArrayInputStream(oldData));
+            if (input.readInt() != 0x4D434956) return false;
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream(oldData.length + 4);
+            DataOutputStream output = new DataOutputStream(bytes);
+            output.writeInt(0x4D434956);
+            for (int slot = 0; slot < 36; slot++) {
+                int id = input.readInt();
+                int count = input.readInt();
+                if (slot < 27) { id = 0; count = 0; }
+                if (id < 0 || id >= ItemCatalog.COUNT || count < 0 || count > 4096 ||
+                        (id == 0 && count != 0) || (id != 0 && count == 0)) {
+                    id = 0; count = 0;
+                }
+                output.writeInt(id);
+                output.writeInt(count);
+            }
+            // Preserve armor data when present; old sidecars may end after slots.
+            byte[] remainder = new byte[input.available()];
+            if (remainder.length > 0) input.readFully(remainder);
+            output.write(remainder);
+            if (remainder.length < 4 ||
+                    readTrailingInt(remainder) != 0x4D435356)
+                output.writeInt(0x4D435356);
+            output.flush();
+            byte[] newData = bytes.toByteArray();
+            inventoryStore.setRecord(1, newData, 0, newData.length);
+            input.close();
+            output.close();
+            return true;
+        } catch (javax.microedition.rms.RecordStoreNotFoundException missing) {
+            return true;
+        } catch (Exception problem) {
+            return false;
+        } finally {
+            if (inventoryStore != null)
+                try { inventoryStore.closeRecordStore(); } catch (RecordStoreException ignored) { }
+        }
+    }
+
+    private static int readTrailingInt(byte[] data) {
+        int n = data.length;
+        if (n < 4) return 0;
+        return ((data[n - 4] & 255) << 24) | ((data[n - 3] & 255) << 16) |
+                ((data[n - 2] & 255) << 8) | (data[n - 1] & 255);
     }
 
     static String nextWorldStoreName() {
