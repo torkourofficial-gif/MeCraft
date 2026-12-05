@@ -2440,7 +2440,24 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     private void igniteBlock() {
         int[] target = trace(5.0f);
-        if (target == null || target[3] == Integer.MIN_VALUE) return;
+        if (target == null) return;
+        ensureLookRay();
+        if (world.mode == 1 && renderer.igniteCreeper(world, (float)lookRayX,
+                (float)lookRayY, (float)lookRayZ)) {
+            renderer.swingHand();
+            return;
+        }
+        if (world.mode == 1 && world.get(target[0], target[1], target[2]) == Block.TNT) {
+            int tx = target[0], ty = target[1], tz = target[2];
+            if (!renderer.spawnPrimedTnt(tx, ty, tz, 80)) return;
+            world.set(tx, ty, tz, Block.AIR);
+            renderer.swingHand();
+            renderer.syncEditedBlock(world, tx, ty, tz);
+            copyInventoryToWorld();
+            requestAutosave();
+            return;
+        }
+        if (target[3] == Integer.MIN_VALUE) return;
         int x = target[0] + target[3], y = target[1] + target[4], z = target[2] + target[5];
         if (y <= 0 || y >= VoxelWorld.HEIGHT || !Block.replaceable(world.get(x, y, z)) ||
                 !Block.solid(world.get(x, y - 1, z))) return;
