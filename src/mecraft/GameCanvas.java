@@ -5177,7 +5177,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private boolean isTouchBackState(int currentState) {
         return currentState == WORLD_DELETE || currentState == WORLD_OPTIONS || currentState == SETTINGS ||
                 currentState == CONTROLS || currentState == SKIN_SELECT ||
-                currentState == LAN_MENU || currentState == LAN_HOSTING ||
+                currentState == PLAYER_DEBUG || currentState == LAN_MENU || currentState == LAN_HOSTING ||
                 currentState == LAN_CONNECTING || currentState == LAN_CONNECTED ||
                 currentState == ERROR || currentState == GAME_OVER ||
                 currentState == INVENTORY || currentState == WORKBENCH ||
@@ -6350,7 +6350,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             debugPlayerPreview = null;
             debugPreviewSkin = -1;
         } else if (debugPlayerSelection == 1) {
-            debugPlayerPose = (debugPlayerPose + delta + 4) % 4;
+            debugPlayerPose = (debugPlayerPose + delta + 5) % 5;
         } else if (debugPlayerSelection == 2) {
             debugArmorMaterial += delta;
             if (debugArmorMaterial < -1) debugArmorMaterial = 4;
@@ -6368,7 +6368,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         drawInsetPanel(g, 7, panelY, w - 14, panelHeight);
         g.setColor(255, 244, 200);
         g.drawString("DEBUG PLAYER", w / 2, panelY + 8, Graphics.TOP | Graphics.HCENTER);
-        String[] poses = new String[] { "Idle", "Walk", "Airborne", "Attack" };
+        String[] poses = new String[] { "Idle", "Walk", "Run", "Jump", "Attack" };
         String[] materials = new String[] { "None", "Leather", "Chain", "Iron", "Diamond", "Gold" };
         String[] parts = new String[] { "All", "Helmet", "Chest", "Legs", "Boots" };
         int rowY = panelY + 32, step = 24;
