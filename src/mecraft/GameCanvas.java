@@ -1291,6 +1291,22 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             playerBurnDamageTicks = 20;
             resetInventory(mode);
             copyInventoryToWorld();
+            // A brand-new Survival world must start with genuinely empty
+            // player slots. Do not inherit slot arrays or armor from the
+            // previously opened world, and persist that empty state now.
+            if (mode == 0) {
+                for (int slot = 0; slot < PLAYER_INVENTORY_SLOTS; slot++) {
+                    playerSlotItems[slot] = 0;
+                    playerSlotCounts[slot] = 0;
+                }
+                for (int id = 0; id < playerInventoryOverflow.length; id++)
+                    playerInventoryOverflow[id] = 0;
+                for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++)
+                    equippedArmor[armorSlot] = 0;
+                playerInventorySlotsInitialized = true;
+                armorInventoryLoaded = true;
+                savePlayerInventorySlots();
+            }
             stage = "guardando el mundo recién creado";
             loadingMessage = Language.text("Guardando mundo...");
             world.save();
