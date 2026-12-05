@@ -1543,6 +1543,10 @@ final class ChunkRenderer {
         return mobs.hit(world, dirX, dirY, dirZ, damage);
     }
 
+    boolean igniteCreeper(VoxelWorld world, float dirX, float dirY, float dirZ) {
+        return mobs.igniteCreeper(world, dirX, dirY, dirZ);
+    }
+
     boolean shootPlayerArrow(VoxelWorld world, float pitch) {
         return mobs.shootPlayerArrow(world, pitch);
     }
