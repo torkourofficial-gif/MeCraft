@@ -159,6 +159,32 @@ final class PlayerModel {
             armorGroups[slot][i].setRenderingEnable(enabled);
     }
 
+    /**
+     * Shared armor entry point used by gameplay, inventory preview and debug.
+     * Item IDs are resolved here so every view follows the exact same texture
+     * loading and model-part visibility path.
+     */
+    void setArmorItems(int[] equipped) {
+        for (int slot = 0; slot < 4; slot++) {
+            int itemId = equipped != null && slot < equipped.length ? equipped[slot] : 0;
+            int material = -1;
+            if (itemId >= ItemCatalog.LEATHER_HELMET && itemId <= ItemCatalog.LEATHER_BOOTS) material = 0;
+            else if (itemId >= ItemCatalog.CHAIN_HELMET && itemId <= ItemCatalog.CHAIN_BOOTS) material = 1;
+            else if (itemId >= ItemCatalog.IRON_HELMET && itemId <= ItemCatalog.IRON_BOOTS) material = 2;
+            else if (itemId >= ItemCatalog.DIAMOND_HELMET && itemId <= ItemCatalog.DIAMOND_BOOTS) material = 3;
+            else if (itemId >= ItemCatalog.GOLD_HELMET && itemId <= ItemCatalog.GOLD_BOOTS) material = 4;
+            if (material < 0) {
+                setArmorTexture(slot, null);
+                continue;
+            }
+            try {
+                setArmorTexture(slot, sharedArmorTexture(material));
+            } catch (IOException missingTexture) {
+                setArmorTexture(slot, null);
+            }
+        }
+    }
+
     void attachCamera(Group camera) {
         headPitchPivot.addChild(camera);
     }
