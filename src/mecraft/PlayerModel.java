@@ -1,5 +1,6 @@
 package mecraft;
 
+import java.io.IOException;
 import javax.microedition.lcdui.Image;
 import javax.microedition.m3g.Appearance;
 import javax.microedition.m3g.CompositingMode;
@@ -22,6 +23,23 @@ final class PlayerModel {
     private static final Image[] sharedSkinImages = new Image[6];
     private static final Texture2D[] sharedSkinTextures = new Texture2D[6];
     private static int sharedSkinCount;
+    private static final Texture2D[] sharedArmorTextures = new Texture2D[5];
+
+    static synchronized Texture2D sharedArmorTexture(int material) throws IOException {
+        if (material < 0 || material >= sharedArmorTextures.length) return null;
+        if (sharedArmorTextures[material] != null) return sharedArmorTextures[material];
+        String file = material == 0 ? "cloth_1.png" :
+                (material == 1 ? "chain_1.png" :
+                (material == 2 ? "iron_1.png" :
+                (material == 3 ? "diamond_1.png" : "gold_1.png")));
+        Image image = GameAssets.image(file);
+        Texture2D texture = new Texture2D(new javax.microedition.m3g.Image2D(
+                javax.microedition.m3g.Image2D.RGBA, image));
+        texture.setFiltering(Texture2D.FILTER_NEAREST, Texture2D.FILTER_NEAREST);
+        texture.setWrapping(Texture2D.WRAP_CLAMP, Texture2D.WRAP_CLAMP);
+        sharedArmorTextures[material] = texture;
+        return texture;
+    }
 
     static synchronized Texture2D sharedSkinTexture(Image skin) {
         for (int i = 0; i < sharedSkinCount; i++)
