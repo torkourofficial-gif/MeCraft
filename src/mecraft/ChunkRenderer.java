@@ -278,7 +278,6 @@ final class ChunkRenderer {
     private float thirdPersonDistance = 3.8f;
     private PlayerModel playerModel;
     private final int[] playerArmorIds = new int[] { -1, -1, -1, -1 };
-    private final Texture2D[] armorTextures = new Texture2D[5];
     private final PlayerModel[] lanPlayerModels = new PlayerModel[LanProtocol.MAX_PLAYERS];
     private final float[] lanPlayerX = new float[LanProtocol.MAX_PLAYERS];
     private final float[] lanPlayerY = new float[LanProtocol.MAX_PLAYERS];
@@ -1125,24 +1124,14 @@ final class ChunkRenderer {
                 playerModel.setArmorTexture(slot, null);
                 continue;
             }
-            if (armorTextures[material] == null) {
-                String file = material == 0 ? "cloth_1.png" :
-                        (material == 1 ? "chain_1.png" :
-                        (material == 2 ? "iron_1.png" :
-                        (material == 3 ? "diamond_1.png" : "gold_1.png")));
-                try {
-                    Image image = GameAssets.image(file);
-                    Texture2D texture = new Texture2D(new Image2D(Image2D.RGBA, image));
-                    texture.setFiltering(Texture2D.FILTER_NEAREST, Texture2D.FILTER_NEAREST);
-                    texture.setWrapping(Texture2D.WRAP_CLAMP, Texture2D.WRAP_CLAMP);
-                    armorTextures[material] = texture;
-                } catch (IOException missingTexture) {
-                    // Chain armor is intentionally optional; a missing texture
-                    // must never prevent the player model or world from loading.
-                    armorTextures[material] = null;
-                }
+            Texture2D texture = null;
+            try {
+                texture = PlayerModel.sharedArmorTexture(material);
+            } catch (IOException missingTexture) {
+                // Chain armor is intentionally optional; a missing texture
+                // must never prevent the player model or world from loading.
             }
-            playerModel.setArmorTexture(slot, armorTextures[material]);
+            playerModel.setArmorTexture(slot, texture);
         }
     }
 
