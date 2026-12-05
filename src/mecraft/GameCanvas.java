@@ -108,6 +108,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private static final int ARMOR_SAVE_MAGIC = 0x4D434941;
     private final int[] equippedArmor = new int[4];
     private boolean armorInventoryLoaded;
+    private boolean playerInventorySlotsInitialized;
     private final int[] playerSlotItems = new int[PLAYER_INVENTORY_SLOTS];
     private final int[] playerInventoryPickupCapacity = new int[ItemCatalog.COUNT];
     private final int[] playerSlotCounts = new int[PLAYER_INVENTORY_SLOTS];
@@ -881,8 +882,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         }
         if (state != PLAYING) return;
         if (pickedItem > Block.AIR) {
+            ensurePlayerInventorySlotsInitialized();
             reconcilePlayerInventorySlots();
-            ensureHotbarItem(pickedItem);
             savePlayerInventorySlots();
         }
         if (touchActionPending && !touchMiningStarted &&
@@ -1143,6 +1144,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         hasBedSpawn = false;
         if (world == null || world.saveStoreName == null) return;
         armorInventoryLoaded = true;
+        playerInventorySlotsInitialized = true;
         RecordStore rs = null;
         try {
             rs = RecordStore.openRecordStore(bedSpawnStoreName(), false);
@@ -1261,6 +1263,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             loadingMessage = Language.text("Generando terreno...");
             world = new VoxelWorld(seed, mode, size, type);
             armorInventoryLoaded = false;
+            playerInventorySlotsInitialized = false;
             for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++) equippedArmor[armorSlot] = 0;
             world.difficulty = difficulty < VoxelWorld.DIFFICULTY_PEACEFUL || difficulty > VoxelWorld.DIFFICULTY_HARD ? VoxelWorld.DIFFICULTY_NORMAL : difficulty;
             stage = "inicializando inventario y posición";
@@ -1345,6 +1348,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             if (renderer != null) { renderer = null; System.gc(); }
             world = saved;
             armorInventoryLoaded = false;
+            playerInventorySlotsInitialized = false;
             for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++) equippedArmor[armorSlot] = 0;
             loadBedSpawn();
             world.health = clamp(world.health, 0, 20);
@@ -3203,6 +3207,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         } catch (Exception ignored) { }
         finally { if (rs != null) try { rs.closeRecordStore(); } catch (Exception ignored) { } }
         armorInventoryLoaded = true;
+        playerInventorySlotsInitialized = loaded;
         if (loaded) reconcilePlayerInventorySlots();
         return loaded;
     }
@@ -3230,34 +3235,50 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         int[] represented = new int[ItemCatalog.COUNT];
         for (int i = 0; i < PLAYER_INVENTORY_SLOTS; i++) {
             int id = playerSlotItems[i];
-            if (id > 0 && id < ItemCatalog.COUNT) represented[id] += playerSlotCounts[i];
+            if (id > 0 && id < ItemCatalog.COUNT && playerSlotCounts[i] > 0)
+                represented[id] += playerSlotCounts[i];
         }
         for (int id = 1; id < ItemCatalog.COUNT; id++) {
             int desired = inventory[id];
             if (represented[id] > desired) {
                 int remove = represented[id] - desired;
-                for (int i = PLAYER_INVENTORY_SLOTS - 1; i >= 0 && remove > 0; i--) {
+                // Remove from the backpack first so quick-access slots remain stable.
+                for (int i = 26; i >= 0 && remove > 0; i--) {
                     if (playerSlotItems[i] != id) continue;
                     int taken = Math.min(remove, playerSlotCounts[i]);
-                    playerSlotCounts[i] -= taken;
-                    remove -= taken;
-                    if (playerSlotCounts[i] <= 0) playerSlotItems[i] = 0;
+                    playerSlotCounts[i] -= taken; remove -= taken;
+                    if (playerSlotCounts[i] <= 0) { playerSlotItems[i] = 0; playerSlotCounts[i] = 0; }
+                }
+                for (int i = 35; i >= 27 && remove > 0; i--) {
+                    if (playerSlotItems[i] != id) continue;
+                    int taken = Math.min(remove, playerSlotCounts[i]);
+                    playerSlotCounts[i] -= taken; remove -= taken;
+                    if (playerSlotCounts[i] <= 0) { playerSlotItems[i] = 0; playerSlotCounts[i] = 0; }
                 }
             } else if (represented[id] < desired) {
                 int add = desired - represented[id];
-                for (int i = 0; i < PLAYER_INVENTORY_SLOTS && add > 0; i++) {
-                    if (playerSlotItems[i] != id || ItemCatalog.isTool(id)) continue;
-                    int room = ItemCatalog.maxStack(id) - playerSlotCounts[i];
-                    int moved = Math.min(room, add);
-                    playerSlotCounts[i] += moved;
-                    add -= moved;
+                if (!ItemCatalog.isTool(id)) {
+                    for (int i = 27; i < 36 && add > 0; i++) {
+                        if (playerSlotItems[i] != id) continue;
+                        int moved = Math.min(ItemCatalog.maxStack(id) - playerSlotCounts[i], add);
+                        playerSlotCounts[i] += moved; add -= moved;
+                    }
+                    for (int i = 0; i < 27 && add > 0; i++) {
+                        if (playerSlotItems[i] != id) continue;
+                        int moved = Math.min(ItemCatalog.maxStack(id) - playerSlotCounts[i], add);
+                        playerSlotCounts[i] += moved; add -= moved;
+                    }
                 }
-                for (int i = 0; i < PLAYER_INVENTORY_SLOTS && add > 0; i++) {
+                // New items always take the next empty hotbar slot before the backpack.
+                for (int i = 27; i < 36 && add > 0; i++) {
                     if (playerSlotItems[i] != 0) continue;
                     int moved = ItemCatalog.isTool(id) ? 1 : Math.min(ItemCatalog.maxStack(id), add);
-                    playerSlotItems[i] = id;
-                    playerSlotCounts[i] = moved;
-                    add -= moved;
+                    playerSlotItems[i] = id; playerSlotCounts[i] = moved; add -= moved;
+                }
+                for (int i = 0; i < 27 && add > 0; i++) {
+                    if (playerSlotItems[i] != 0) continue;
+                    int moved = ItemCatalog.isTool(id) ? 1 : Math.min(ItemCatalog.maxStack(id), add);
+                    playerSlotItems[i] = id; playerSlotCounts[i] = moved; add -= moved;
                 }
             }
         }
@@ -3348,10 +3369,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     private void openSurvivalInventory() {
         if (state != PLAYING || world == null || world.mode != 0) return;
-        if (!loadPlayerInventorySlots()) {
-            for (int i = 0; i < equippedArmor.length; i++) equippedArmor[i] = 0;
-            buildPlayerInventorySlots();
-        }
+        ensurePlayerInventorySlotsInitialized();
         playerInventorySelection = clamp(world.selectedSlot, 0, 8) + 27;
         playerInventoryHeldItem = 0;
         playerInventoryHeldCount = 0;
@@ -3360,7 +3378,16 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         repaint();
     }
 
+    private void ensurePlayerInventorySlotsInitialized() {
+        if (playerInventorySlotsInitialized) return;
+        if (!loadPlayerInventorySlots()) {
+            for (int i = 0; i < equippedArmor.length; i++) equippedArmor[i] = 0;
+            buildPlayerInventorySlots();
+        }
+    }
+
     private void buildPlayerInventorySlots() {
+        playerInventorySlotsInitialized = true;
         for (int i = 0; i < PLAYER_INVENTORY_SLOTS; i++) {
             playerSlotItems[i] = 0;
             playerSlotCounts[i] = 0;
@@ -3709,14 +3736,15 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     private int emptyHotbarIndex() {
-        for (int i = 0; i < hotbar.length; i++) if (inventory[hotbar[i]] == 0) return i;
+        for (int i = 0; i < hotbar.length; i++)
+            if (playerInventorySlotsInitialized ? playerSlotItems[27 + i] == 0 : inventory[hotbar[i]] == 0) return i;
         return -1;
     }
 
     private void ensureHotbarItem(int id) {
         if (hotbarIndex(id) >= 0) return;
-        int slot = emptyHotbarIndex();
-        if (slot >= 0) hotbar[slot] = id;
+        ensurePlayerInventorySlotsInitialized();
+        reconcilePlayerInventorySlots();
     }
 
     private void restoreHotbarItem(int id) {
@@ -5797,6 +5825,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                     world = new VoxelWorld(seed, 0, VoxelWorld.SIZE_INFINITE,
                             VoxelWorld.TYPE_STANDARD);
                     armorInventoryLoaded = false;
+            playerInventorySlotsInitialized = false;
                     for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++)
                         equippedArmor[armorSlot] = 0;
                     world.setLanTrackingEnabled(true);
