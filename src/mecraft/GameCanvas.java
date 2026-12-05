@@ -1373,6 +1373,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             copyHotbarFromWorld();
             resetInventory(world.mode);
             for (int i = 0; i < inventory.length; i++) inventory[i] = world.inventory[i];
+            // Apply the saved Survival slot record before exposing the inventory.
+            ensurePlayerInventorySlotsInitialized();
             world.selectedSlot = clamp(world.selectedSlot, 0, hotbar.length - 1);
             stage = "cargando /mecraft/textures.png y creando escena M3G";
             renderer = new ChunkRenderer(getWidth(), getHeight());
