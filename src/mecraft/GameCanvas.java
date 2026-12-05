@@ -109,6 +109,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private final int[] equippedArmor = new int[4];
     private boolean armorInventoryLoaded;
     private boolean playerInventorySlotsInitialized;
+    private int lastInventoryMode = -1;
     private final int[] playerSlotItems = new int[PLAYER_INVENTORY_SLOTS];
     private final int[] playerInventoryPickupCapacity = new int[ItemCatalog.COUNT];
     private final int[] playerSlotCounts = new int[PLAYER_INVENTORY_SLOTS];
@@ -670,6 +671,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     private void updateGame() {
+        handleInventoryModeChange();
         long waitingSince = System.currentTimeMillis();
         synchronized (this) {
             long enteredAt = System.currentTimeMillis();
@@ -1265,6 +1267,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             world = new VoxelWorld(seed, mode, size, type);
             armorInventoryLoaded = false;
             playerInventorySlotsInitialized = false;
+            lastInventoryMode = -1;
             for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++) equippedArmor[armorSlot] = 0;
             world.difficulty = difficulty < VoxelWorld.DIFFICULTY_PEACEFUL || difficulty > VoxelWorld.DIFFICULTY_HARD ? VoxelWorld.DIFFICULTY_NORMAL : difficulty;
             stage = "inicializando inventario y posición";
@@ -1350,6 +1353,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             world = saved;
             armorInventoryLoaded = false;
             playerInventorySlotsInitialized = false;
+            lastInventoryMode = -1;
             for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++) equippedArmor[armorSlot] = 0;
             loadBedSpawn();
             world.health = clamp(world.health, 0, 20);
@@ -1387,6 +1391,38 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         } catch (Throwable problem) {
             showDiagnostic(stage, problem);
         }
+    }
+
+    private void handleInventoryModeChange() {
+        if (world == null) return;
+        int currentMode = world.mode;
+        if (lastInventoryMode < 0) {
+            lastInventoryMode = currentMode;
+            return;
+        }
+        if (lastInventoryMode == 1 && currentMode == 0) {
+            ensurePlayerInventorySlotsInitialized();
+            // Creative -> Survival: retain only the nine quickbar slots.
+            for (int i = 0; i < 27; i++) {
+                playerSlotItems[i] = 0;
+                playerSlotCounts[i] = 0;
+            }
+            for (int id = 0; id < inventory.length; id++) inventory[id] = 0;
+            for (int i = 0; i < 9; i++) {
+                int id = playerSlotItems[27 + i];
+                int count = playerSlotCounts[27 + i];
+                if (id > 0 && id < inventory.length && count > 0)
+                    inventory[id] += count;
+                hotbar[i] = id;
+            }
+            for (int id = 0; id < playerInventoryOverflow.length; id++)
+                playerInventoryOverflow[id] = 0;
+            world.selectedSlot = clamp(world.selectedSlot, 0, 8);
+            copyInventoryToWorld();
+            savePlayerInventorySlots();
+            requestAutosave();
+        }
+        lastInventoryMode = currentMode;
     }
 
     private void resetInventory(int mode) {
@@ -5824,6 +5860,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                             VoxelWorld.TYPE_STANDARD);
                     armorInventoryLoaded = false;
             playerInventorySlotsInitialized = false;
+            lastInventoryMode = -1;
                     for (int armorSlot = 0; armorSlot < equippedArmor.length; armorSlot++)
                         equippedArmor[armorSlot] = 0;
                     world.setLanTrackingEnabled(true);
