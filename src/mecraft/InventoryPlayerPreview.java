@@ -12,7 +12,6 @@ final class InventoryPlayerPreview {
     private final World world = new World();
     private final Camera camera = new Camera();
     private final PlayerModel player;
-    private final int[] armorIds = new int[] { -1, -1, -1, -1 };
 
     InventoryPlayerPreview(Image skin, int width, int height) {
         player = new PlayerModel(skin);
@@ -35,14 +34,10 @@ final class InventoryPlayerPreview {
     }
 
     void setArmor(int[] equipped) {
-        if (equipped == null) return;
-        boolean changed = false;
-        for (int slot = 0; slot < 4; slot++) {
-            int itemId = slot < equipped.length ? equipped[slot] : 0;
-            if (armorIds[slot] != itemId) changed = true;
-            armorIds[slot] = itemId;
-        }
-        if (changed) player.setArmorItems(equipped);
+        // Inventory equipment can be loaded/reconciled while this preview stays
+        // alive. Re-apply the four authoritative slots every inventory frame so
+        // the rendered model can never keep an outdated armor combination.
+        player.setArmorItems(equipped);
     }
 
     /** Debug pose preview: 0 idle, 1 walk, 2 airborne, 3 action swing. */
