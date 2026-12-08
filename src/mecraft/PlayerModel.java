@@ -112,26 +112,26 @@ final class PlayerModel {
         for (int slot = 0; slot < armorAppearances.length; slot++)
             armorAppearances[slot] = makeAppearance(texture);
         addArmorBox(0, headPitchPivot, -4.28f, -4.28f, -4.28f, 8.56f, 8.56f, 8.56f,
-                0, 0, false, textureWidth, textureHeight);
+                0, 0, false, 8, 8, 8, textureWidth, textureHeight);
 
         // Chestplate: torso and both independently animated arms.
         addArmorBox(1, root, -4.18f, 11.9f, -2.18f, 8.36f, 12.2f, 4.36f,
-                16, 16, false, textureWidth, textureHeight);
+                16, 16, false, 8, 12, 4, textureWidth, textureHeight);
         addArmorBox(1, leftArm, -2.16f, -12.15f, -2.16f, 4.32f, 12.3f, 4.32f,
-                40, 16, false, textureWidth, textureHeight);
+                40, 16, false, 4, 12, 4, textureWidth, textureHeight);
         addArmorBox(1, rightArm, -2.16f, -12.15f, -2.16f, 4.32f, 12.3f, 4.32f,
-                40, 16, true, textureWidth, textureHeight);
+                40, 16, true, 4, 12, 4, textureWidth, textureHeight);
 
         // Leggings cover the full legs; boots add a second shell only to the
         // lower half, so both pieces can be equipped without replacing each other.
         addArmorBox(2, leftLeg, -2.17f, -12.15f, -2.17f, 4.34f, 12.3f, 4.34f,
-                0, 16, false, textureWidth, textureHeight);
+                0, 16, false, 4, 12, 4, textureWidth, textureHeight);
         addArmorBox(2, rightLeg, -2.17f, -12.15f, -2.17f, 4.34f, 12.3f, 4.34f,
-                0, 16, true, textureWidth, textureHeight);
+                0, 16, true, 4, 12, 4, textureWidth, textureHeight);
         addArmorBox(3, leftLeg, -2.22f, -12.2f, -2.22f, 4.44f, 6.25f, 4.44f,
-                0, 22, false, textureWidth, textureHeight);
+                0, 22, false, 4, 6, 4, textureWidth, textureHeight);
         addArmorBox(3, rightLeg, -2.22f, -12.2f, -2.22f, 4.44f, 6.25f, 4.44f,
-                0, 22, true, textureWidth, textureHeight);
+                0, 22, true, 4, 6, 4, textureWidth, textureHeight);
 
         for (int slot = 0; slot < armorGroupCounts.length; slot++)
             setArmorTexture(slot, null);
@@ -139,13 +139,15 @@ final class PlayerModel {
 
     private void addArmorBox(int slot, Group parent, float x, float y, float z,
             float width, float height, float depth, int texU, int texV,
-            boolean mirror, int textureWidth, int textureHeight) {
+            boolean mirror, int uvWidth, int uvHeight, int uvDepth,
+            int textureWidth, int textureHeight) {
         Group part = new Group();
         armorGroups[slot][armorGroupCounts[slot]++] = part;
         parent.addChild(part);
         addBox(part, armorAppearances[slot], (int)(x * 100.0f), (int)(y * 100.0f),
                 (int)(z * 100.0f), (int)(width * 100.0f), (int)(height * 100.0f),
-                (int)(depth * 100.0f), texU, texV, mirror, textureWidth, textureHeight);
+                (int)(depth * 100.0f), texU, texV, mirror, textureWidth, textureHeight,
+                uvWidth, uvHeight, uvDepth);
         // The geometry builder uses model pixels; restore the intended fractional
         // shell dimensions with a tiny uniform scale around the part pivot.
         part.setScale(0.01f, 0.01f, 0.01f);
@@ -325,6 +327,16 @@ final class PlayerModel {
     private void addBox(Group parent, Appearance appearance,
             int x, int y, int z, int width, int height, int depth,
             int texU, int texV, boolean mirror, int textureWidth, int textureHeight) {
+        addBox(parent, appearance, x, y, z, width, height, depth,
+                texU, texV, mirror, textureWidth, textureHeight, width, height, depth);
+    }
+
+    /** Armor geometry uses fractional model coordinates scaled by 100, but its
+     * UV rectangles must stay in the original ModelBiped pixel dimensions. */
+    private void addBox(Group parent, Appearance appearance,
+            int x, int y, int z, int width, int height, int depth,
+            int texU, int texV, boolean mirror, int textureWidth, int textureHeight,
+            int uvWidth, int uvHeight, int uvDepth) {
         short[] positions = new short[72];
         short[] uv = new short[48];
         int[][] vertices = new int[][] {
@@ -336,12 +348,12 @@ final class PlayerModel {
             {x,y,z, x,y,z+depth, x+width,y,z, x+width,y,z+depth}
         };
         int[][] rects = new int[][] {
-            {texU + depth, texV + depth, width, height},
-            {texU + depth + width + depth, texV + depth, width, height},
-            {texU, texV + depth, depth, height},
-            {texU + depth + width, texV + depth, depth, height},
-            {texU + depth, texV, width, depth},
-            {texU + depth + width, texV, width, depth}
+            {texU + uvDepth, texV + uvDepth, uvWidth, uvHeight},
+            {texU + uvDepth + uvWidth + uvDepth, texV + uvDepth, uvWidth, uvHeight},
+            {texU, texV + uvDepth, uvDepth, uvHeight},
+            {texU + uvDepth + uvWidth, texV + uvDepth, uvDepth, uvHeight},
+            {texU + uvDepth, texV, uvWidth, uvDepth},
+            {texU + uvDepth + uvWidth, texV, uvWidth, uvDepth}
         };
         for (int face = 0; face < 6; face++) {
             int[] rect = rects[face];
