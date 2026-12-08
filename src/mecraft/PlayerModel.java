@@ -107,54 +107,58 @@ final class PlayerModel {
         root.addChild(leftLeg);
         root.addChild(rightLeg);
 
-        // Armor is rendered as a thin outer shell over the corresponding body
-        // part. Each shell uses the same 64x32 ModelBiped UV layout as the skin.
+        // Armor is a second complete player skin: every piece uses the exact
+        // same ModelBiped box dimensions and UV rectangles as the body mesh.
         for (int slot = 0; slot < armorAppearances.length; slot++)
             armorAppearances[slot] = makeAppearance(texture);
-        addArmorBox(0, headPitchPivot, -4.28f, -4.28f, -4.28f, 8.56f, 8.56f, 8.56f,
-                0, 0, false, 8, 8, 8, textureWidth, textureHeight);
 
-        // Chestplate: torso and both independently animated arms.
-        addArmorBox(1, root, -4.18f, 11.9f, -2.18f, 8.36f, 12.2f, 4.36f,
-                16, 16, false, 8, 12, 4, textureWidth, textureHeight);
-        addArmorBox(1, leftArm, -2.16f, -12.15f, -2.16f, 4.32f, 12.3f, 4.32f,
-                40, 16, false, 4, 12, 4, textureWidth, textureHeight);
-        addArmorBox(1, rightArm, -2.16f, -12.15f, -2.16f, 4.32f, 12.3f, 4.32f,
-                40, 16, true, 4, 12, 4, textureWidth, textureHeight);
+        // Helmet: same head box and (0,0) UV origin as the player.
+        addArmorBox(0, headPitchPivot, -4, -4, -4, 8, 8, 8,
+                0, 0, false, textureWidth, textureHeight);
 
-        // Leggings cover the full legs; boots add a second shell only to the
-        // lower half, so both pieces can be equipped without replacing each other.
-        addArmorBox(2, leftLeg, -2.17f, -12.15f, -2.17f, 4.34f, 12.3f, 4.34f,
-                0, 16, false, 4, 12, 4, textureWidth, textureHeight);
-        addArmorBox(2, rightLeg, -2.17f, -12.15f, -2.17f, 4.34f, 12.3f, 4.34f,
-                0, 16, true, 4, 12, 4, textureWidth, textureHeight);
-        // Boots use the same complete leg UV rectangle as SkinGallery.
-        // The armor texture itself supplies transparency above the boot pixels;
-        // cropping the geometry/UV here shifts the atlas and causes severe
-        // stretching/misalignment on the lower legs.
-        addArmorBox(3, leftLeg, -2.22f, -12.22f, -2.22f, 4.44f, 12.44f, 4.44f,
-                0, 16, false, 4, 12, 4, textureWidth, textureHeight);
-        addArmorBox(3, rightLeg, -2.22f, -12.22f, -2.22f, 4.44f, 12.44f, 4.44f,
-                0, 16, true, 4, 12, 4, textureWidth, textureHeight);
+        // Chestplate: torso plus both arm shells, each using its own skin UV area.
+        addArmorBox(1, root, -4, 12, -2, 8, 12, 4,
+                16, 16, false, textureWidth, textureHeight);
+        addArmorBox(1, leftArm, -2, -12, -2, 4, 12, 4,
+                40, 16, false, textureWidth, textureHeight);
+        addArmorBox(1, rightArm, -2, -12, -2, 4, 12, 4,
+                40, 16, true, textureWidth, textureHeight);
 
+        // Leggings and boots both use the complete leg UV layout. Transparent
+        // pixels in each armor skin reveal the layer underneath, just like skins.
+        addArmorBox(2, leftLeg, -2, -12, -2, 4, 12, 4,
+                0, 16, false, textureWidth, textureHeight);
+        addArmorBox(2, rightLeg, -2, -12, -2, 4, 12, 4,
+                0, 16, true, textureWidth, textureHeight);
+        addArmorBox(3, leftLeg, -2, -12, -2, 4, 12, 4,
+                0, 16, false, textureWidth, textureHeight);
+        addArmorBox(3, rightLeg, -2, -12, -2, 4, 12, 4,
+                0, 16, true, textureWidth, textureHeight);
         for (int slot = 0; slot < armorGroupCounts.length; slot++)
             setArmorTexture(slot, null);
     }
 
-    private void addArmorBox(int slot, Group parent, float x, float y, float z,
-            float width, float height, float depth, int texU, int texV,
-            boolean mirror, int uvWidth, int uvHeight, int uvDepth,
-            int textureWidth, int textureHeight) {
+    /**
+     * Builds an outer copy of one player body part. Geometry is centered on
+     * that part's pivot, while addBox receives the same integer dimensions
+     * and UV origin used by the actual player skin.
+     */
+    private void addArmorBox(int slot, Group parent, int x, int y, int z,
+            int width, int height, int depth, int texU, int texV,
+            boolean mirror, int textureWidth, int textureHeight) {
         Group part = new Group();
         armorGroups[slot][armorGroupCounts[slot]++] = part;
+        part.setTranslation((x + width / 2.0f) / 16.0f,
+                (y + height / 2.0f) / 16.0f,
+                (z + depth / 2.0f) / 16.0f);
+        // A small uniform expansion creates the outer armor layer without
+        // changing a single UV coordinate or distorting the atlas.
+        part.setScale(1.04f, 1.04f, 1.04f);
         parent.addChild(part);
-        addBox(part, armorAppearances[slot], (int)(x * 100.0f), (int)(y * 100.0f),
-                (int)(z * 100.0f), (int)(width * 100.0f), (int)(height * 100.0f),
-                (int)(depth * 100.0f), texU, texV, mirror, textureWidth, textureHeight,
-                uvWidth, uvHeight, uvDepth);
-        // The geometry builder uses model pixels; restore the intended fractional
-        // shell dimensions with a tiny uniform scale around the part pivot.
-        part.setScale(0.01f, 0.01f, 0.01f);
+        addBox(part, armorAppearances[slot],
+                -width / 2, -height / 2, -depth / 2,
+                width, height, depth, texU, texV, mirror,
+                textureWidth, textureHeight);
     }
 
     void setArmorTexture(int slot, Texture2D texture) {
