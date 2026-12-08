@@ -153,7 +153,8 @@ final class PlayerModel {
                 (z + depth / 2.0f) / 16.0f);
         // A small uniform expansion creates the outer armor layer without
         // changing a single UV coordinate or distorting the atlas.
-        part.setScale(1.04f, 1.04f, 1.04f);
+        float shellScale = slot == 3 ? 1.06f : 1.04f;
+        part.setScale(shellScale, shellScale, shellScale);
         parent.addChild(part);
         addBox(part, armorAppearances[slot],
                 -width / 2, -height / 2, -depth / 2,
