@@ -128,10 +128,14 @@ final class PlayerModel {
                 0, 16, false, 4, 12, 4, textureWidth, textureHeight);
         addArmorBox(2, rightLeg, -2.17f, -12.15f, -2.17f, 4.34f, 12.3f, 4.34f,
                 0, 16, true, 4, 12, 4, textureWidth, textureHeight);
-        addArmorBox(3, leftLeg, -2.22f, -12.2f, -2.22f, 4.44f, 6.25f, 4.44f,
-                0, 22, false, 4, 6, 4, textureWidth, textureHeight);
-        addArmorBox(3, rightLeg, -2.22f, -12.2f, -2.22f, 4.44f, 6.25f, 4.44f,
-                0, 22, true, 4, 6, 4, textureWidth, textureHeight);
+        // Boots use the same complete leg UV rectangle as SkinGallery.
+        // The armor texture itself supplies transparency above the boot pixels;
+        // cropping the geometry/UV here shifts the atlas and causes severe
+        // stretching/misalignment on the lower legs.
+        addArmorBox(3, leftLeg, -2.22f, -12.22f, -2.22f, 4.44f, 12.44f, 4.44f,
+                0, 16, false, 4, 12, 4, textureWidth, textureHeight);
+        addArmorBox(3, rightLeg, -2.22f, -12.22f, -2.22f, 4.44f, 12.44f, 4.44f,
+                0, 16, true, 4, 12, 4, textureWidth, textureHeight);
 
         for (int slot = 0; slot < armorGroupCounts.length; slot++)
             setArmorTexture(slot, null);
