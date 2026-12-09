@@ -1538,7 +1538,10 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         ensurePlayerInventorySlotsInitialized();
         reconcilePlayerInventorySlots();
         copyInventoryToWorld();
-        savePlayerInventorySlots();
+        if (!savePlayerInventorySlots()) {
+            showError("No se pudo guardar el inventario y la armadura. Inténtalo de nuevo.");
+            return;
+        }
         world.save();
         autosaveWorld = world;
         autosavePending = false;
@@ -3405,19 +3408,31 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
 
-    private void savePlayerInventorySlots() {
-        if (world == null || world.saveStoreName == null) return;
+    private boolean savePlayerInventorySlots() {
+        if (world == null || world.saveStoreName == null) return false;
         RecordStore rs = null;
         try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream(300);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream(320);
             DataOutputStream out = new DataOutputStream(bytes);
             out.writeInt(0x4D434956);
             for (int i = 0; i < PLAYER_INVENTORY_SLOTS; i++) {
-                out.writeInt(playerSlotItems[i]);
-                out.writeInt(playerSlotCounts[i]);
+                int id = playerSlotItems[i];
+                int count = playerSlotCounts[i];
+                if (id < 0 || id >= ItemCatalog.COUNT || count <= 0 ||
+                        (id == 0 && count != 0)) {
+                    id = 0;
+                    count = 0;
+                }
+                out.writeInt(id);
+                out.writeInt(count);
             }
+            // Store each equipped piece explicitly, independently of the
+            // aggregate inventory counts saved in the world record.
             out.writeInt(ARMOR_SAVE_MAGIC);
-            for (int i = 0; i < equippedArmor.length; i++) out.writeInt(equippedArmor[i]);
+            for (int i = 0; i < equippedArmor.length; i++) {
+                int id = equippedArmor[i];
+                out.writeInt(armorSlotForItem(id) == i ? id : 0);
+            }
             if (world.mode == 0) out.writeInt(SURVIVAL_SLOTS_SAVE_MAGIC);
             out.flush();
             byte[] data = bytes.toByteArray();
@@ -3425,8 +3440,16 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             if (rs.getNumRecords() == 0) rs.addRecord(data, 0, data.length);
             else rs.setRecord(1, data, 0, data.length);
             out.close();
-        } catch (Exception ignored) { }
-        finally { if (rs != null) try { rs.closeRecordStore(); } catch (Exception ignored) { } }
+            return true;
+        } catch (Exception problem) {
+            System.out.println("MeCraft: no se pudo guardar inventario/armadura: " + problem);
+            return false;
+        } catch (OutOfMemoryError exhausted) {
+            System.out.println("MeCraft: memoria insuficiente al guardar inventario/armadura");
+            return false;
+        } finally {
+            if (rs != null) try { rs.closeRecordStore(); } catch (RecordStoreException ignored) { }
+        }
     }
 
     private void openSurvivalInventory() {
