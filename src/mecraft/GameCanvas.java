@@ -1156,8 +1156,6 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private void loadBedSpawn() {
         hasBedSpawn = false;
         if (world == null || world.saveStoreName == null) return;
-        armorInventoryLoaded = true;
-        playerInventorySlotsInitialized = true;
         RecordStore rs = null;
         try {
             rs = RecordStore.openRecordStore(bedSpawnStoreName(), false);
@@ -1539,10 +1537,23 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             return;
         }
         if (!autosavePending || now < nextAutosaveAt) return;
-        copyInventoryToWorld();
-        world.save();
-        autosavePending = false;
-        nextAutosaveAt = now + 60000L;
+
+        // Freeze the simulation while the two persistent records are written.
+        // This keeps player/world state stable during slower device storage I/O.
+        boolean resumePlaying = state == PLAYING;
+        if (resumePlaying) {
+            state = PAUSED;
+            clearKeys();
+        }
+        try {
+            copyInventoryToWorld();
+            savePlayerInventorySlots();
+            world.save();
+            autosavePending = false;
+            nextAutosaveAt = now + 60000L;
+        } finally {
+            if (resumePlaying && state == PAUSED) state = PLAYING;
+        }
     }
 
     private void saveIfNeeded() {
@@ -1551,6 +1562,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (state == FURNACE_INVENTORY) saveFurnaceContents();
         if (world != null && state != MENU && state != ERROR) {
             copyInventoryToWorld();
+            savePlayerInventorySlots();
             world.save();
             autosaveWorld = world;
             nextAutosaveAt = System.currentTimeMillis() + 60000L;
