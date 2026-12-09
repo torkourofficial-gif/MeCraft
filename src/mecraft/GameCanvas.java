@@ -1530,8 +1530,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
      * The only normal gameplay persistence point: invoked by explicit
      * Save and Exit actions. The armor/inventory sidecar is written first.
      */
-    private void saveWorldAndPlayerData() {
-        if (world == null || state == MENU || state == ERROR) return;
+    private boolean saveWorldAndPlayerData() {
+        if (world == null || state == MENU || state == ERROR) return false;
         if (state == SURVIVAL_INVENTORY) closeSurvivalInventory();
         if (state == CHEST_INVENTORY) saveChestContents();
         if (state == FURNACE_INVENTORY) saveFurnaceContents();
@@ -1540,13 +1540,14 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         copyInventoryToWorld();
         if (!savePlayerInventorySlots()) {
             showError("No se pudo guardar el inventario y la armadura. Inténtalo de nuevo.");
-            return;
+            return false;
         }
         world.save();
         autosaveWorld = world;
         autosavePending = false;
         nextAutosaveAt = 0L;
         refreshWorldList();
+        return true;
     }
 
     private void refreshWorldList() {
@@ -4753,8 +4754,11 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             else if (menuSelection == MENU_EXIT) app.closeGame();
         } else if (state == PAUSED) {
             if (pauseSelection == 0) { state = PLAYING; }
-            else if (pauseSelection == 1) { saveWorldAndPlayerData(); backToMainMenu(); }
-            else { saveWorldAndPlayerData(); app.closeGame(); }
+            else if (pauseSelection == 1) {
+                if (saveWorldAndPlayerData()) backToMainMenu();
+            } else {
+                if (saveWorldAndPlayerData()) app.closeGame();
+            }
         } else if (state == ERROR) {
             if (errorMessage != null && errorMessage.indexOf("Controles") >= 0) state = MENU;
             else backToMenu();
