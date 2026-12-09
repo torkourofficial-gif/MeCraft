@@ -6805,8 +6805,11 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (full < 0) full = 0;
         if (full > 10) full = 10;
         int y = getHeight() - 41;
+        // Keep the air meter to the right of the centered armor meter.
+        // The 10 bubbles occupy their own 80px strip and no longer overlap armor.
+        int firstX = getWidth() / 2 + 12;
         for (int i = 0; i < 10; i++) {
-            int x = getWidth() / 2 - 91 + i * 8;
+            int x = firstX + i * 8;
             if (iconsTexture != null && iconsTexture.getWidth() >= 34 && iconsTexture.getHeight() >= 27) {
                 g.drawRegion(iconsTexture, i < full ? 16 : 25, 18, 9, 9, Sprite.TRANS_NONE,
                         x, y, Graphics.TOP | Graphics.LEFT);
