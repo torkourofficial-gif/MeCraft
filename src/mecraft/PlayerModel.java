@@ -96,8 +96,9 @@ final class PlayerModel {
             armorAppearances[slot] = makeArmorAppearance(0, false);
             armorTrimAppearances[slot] = makeArmorAppearance(0, true);
         }
-        // Helmet covers only the upper half of the head; the face stays exposed.
-        addArmorBox(0, headPitchPivot, -4, 0, -4, 8, 4, 8, textureWidth, textureHeight);
+        // Helmet sits higher: it covers the crown and upper forehead only.
+        // The lower face, eyes and a small strip of forehead remain visible.
+        addArmorBox(0, headPitchPivot, -4, 1, -4, 8, 3, 8, textureWidth, textureHeight);
 
         // Chestplate covers the torso and only the upper part of each arm.
         addArmorBox(1, root, -4, 12, -2, 8, 12, 4, textureWidth, textureHeight);
@@ -133,9 +134,9 @@ final class PlayerModel {
 
         // Raised front plates, generated as additional low-poly boxes.
         if (slot == 0) {
-            addBox(part, armorTrimAppearances[slot], -3, -2, depth / 2, 6, 1, 1, 0, 0, false, 64, 32);
-            addBox(part, armorTrimAppearances[slot], -3, -4, depth / 2, 1, 2, 1, 0, 0, false, 64, 32);
-            addBox(part, armorTrimAppearances[slot], 2, -4, depth / 2, 1, 2, 1, 0, 0, false, 64, 32);
+            // Keep the helmet front open; no visor or bars may cover the eyes.
+            addBox(part, armorTrimAppearances[slot],
+                    -4, -height / 2, depth / 2, 8, 1, 1, 0, 0, false, 64, 32);
         } else if (slot == 1 && width > 4) {
             addBox(part, armorTrimAppearances[slot], -2, -2, depth / 2, 4, 6, 1, 0, 0, false, 64, 32);
             addBox(part, armorTrimAppearances[slot], -4, -5, depth / 2, 8, 1, 1, 0, 0, false, 64, 32);
