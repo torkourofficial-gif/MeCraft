@@ -825,7 +825,8 @@ final class VoxelWorld {
         changedX = x; changedY = y; changedZ = z;
         revision++;
         recordLanChange(x, y, z);
-        scheduleFluidNeighbors(x, y, z);
+        if (fluidPassable(old) || fluidPassable(Block.WOOL))
+            scheduleFluidNeighbors(x, y, z);
         // Alpha rails are supported by the block below. Removing a support
         // block also removes any rail directly above it; this can cascade.
         if (y + 1 < HEIGHT && !Block.solid(get(x, y, z)) &&
@@ -1085,7 +1086,10 @@ final class VoxelWorld {
                 oldId == Block.FIRE || id == Block.FIRE || oldId == Block.FURNACE ||
                 id == Block.FURNACE)) lightRevision++;
         recordLanChange(x, y, z);
-        scheduleFluidNeighbors(x, y, z);
+        // Re-evaluate nearby fluids only when this edit changes whether fluid
+        // can occupy the voxel. Solid-to-solid swaps cannot alter liquid flow.
+        if (fluidPassable(oldId) || fluidPassable(id))
+            scheduleFluidNeighbors(x, y, z);
         return true;
     }
 
@@ -1209,6 +1213,10 @@ final class VoxelWorld {
         return get(x - 1, y, z) == Block.WATER || get(x + 1, y, z) == Block.WATER ||
                get(x, y - 1, z) == Block.WATER || get(x, y + 1, z) == Block.WATER ||
                get(x, y, z - 1) == Block.WATER || get(x, y, z + 1) == Block.WATER;
+    }
+
+    private boolean fluidPassable(byte id) {
+        return id == Block.AIR || Block.isFlower(id) || Block.isFluid(id);
     }
 
     private void scheduleFluidNeighbors(int x, int y, int z) {
