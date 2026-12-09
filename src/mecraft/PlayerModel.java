@@ -97,7 +97,7 @@ final class PlayerModel {
             armorTrimAppearances[slot] = makeArmorAppearance(0, true);
         }
         // Helmet covers only the upper half of the head; the face stays exposed.
-        addArmorBox(0, headPitchPivot, -4, -4, -4, 8, 4, 8, textureWidth, textureHeight);
+        addArmorBox(0, headPitchPivot, -4, 0, -4, 8, 4, 8, textureWidth, textureHeight);
 
         // Chestplate covers the torso and only the upper part of each arm.
         addArmorBox(1, root, -4, 12, -2, 8, 12, 4, textureWidth, textureHeight);
