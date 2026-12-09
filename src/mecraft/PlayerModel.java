@@ -96,14 +96,19 @@ final class PlayerModel {
             armorAppearances[slot] = makeArmorAppearance(0, false);
             armorTrimAppearances[slot] = makeArmorAppearance(0, true);
         }
-        addArmorBox(0, headPitchPivot, -4, -4, -4, 8, 8, 8, textureWidth, textureHeight);
+        // Helmet covers only the upper half of the head; the face stays exposed.
+        addArmorBox(0, headPitchPivot, -4, -4, -4, 8, 4, 8, textureWidth, textureHeight);
+
+        // Chestplate covers the torso and only the upper part of each arm.
         addArmorBox(1, root, -4, 12, -2, 8, 12, 4, textureWidth, textureHeight);
-        addArmorBox(1, leftArm, -2, -12, -2, 4, 12, 4, textureWidth, textureHeight);
-        addArmorBox(1, rightArm, -2, -12, -2, 4, 12, 4, textureWidth, textureHeight);
-        addArmorBox(2, leftLeg, -2, -12, -2, 4, 12, 4, textureWidth, textureHeight);
-        addArmorBox(2, rightLeg, -2, -12, -2, 4, 12, 4, textureWidth, textureHeight);
-        addArmorBox(3, leftLeg, -2, -12, -2, 4, 12, 4, textureWidth, textureHeight);
-        addArmorBox(3, rightLeg, -2, -12, -2, 4, 12, 4, textureWidth, textureHeight);
+        addArmorBox(1, leftArm, -2, -5, -2, 4, 5, 4, textureWidth, textureHeight);
+        addArmorBox(1, rightArm, -2, -5, -2, 4, 5, 4, textureWidth, textureHeight);
+
+        // Leggings cover the upper half; boots cover the lower half of each leg.
+        addArmorBox(2, leftLeg, -2, -6, -2, 4, 6, 4, textureWidth, textureHeight);
+        addArmorBox(2, rightLeg, -2, -6, -2, 4, 6, 4, textureWidth, textureHeight);
+        addArmorBox(3, leftLeg, -2, -12, -2, 4, 6, 4, textureWidth, textureHeight);
+        addArmorBox(3, rightLeg, -2, -12, -2, 4, 6, 4, textureWidth, textureHeight);
         for (int slot = 0; slot < armorGroupCounts.length; slot++)
             setArmorVisible(slot, false);
     }
