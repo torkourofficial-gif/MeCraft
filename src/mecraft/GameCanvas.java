@@ -506,11 +506,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 updates++;
             }
 
-            try {
-                updateAutosave(System.currentTimeMillis());
-            } catch (Throwable problem) {
-                System.out.println("MeCraft: error durante el guardado automatico: " + problem);
-            }
+            // Changes remain in memory until the explicit Save and Exit action.
 
             try {
                 if (visible) repaint();
@@ -896,7 +892,6 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (pickedItem > Block.AIR) {
             ensurePlayerInventorySlotsInitialized();
             reconcilePlayerInventorySlots();
-            savePlayerInventorySlots();
         }
         if (touchActionPending && !touchMiningStarted &&
                 System.currentTimeMillis() - touchActionStart >= TOUCH_MINE_DELAY) {
@@ -1206,7 +1201,6 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         }
         reconcilePlayerInventorySlots();
         renderer.refreshDroppedItems();
-        savePlayerInventorySlots();
         copyInventoryToWorld();
     }
 
@@ -1311,8 +1305,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                     equippedArmor[armorSlot] = 0;
                 playerInventorySlotsInitialized = true;
                 armorInventoryLoaded = true;
-                savePlayerInventorySlots();
-            }
+                }
             stage = "guardando el mundo recién creado";
             loadingMessage = Language.text("Guardando mundo...");
             world.save();
@@ -1445,7 +1438,6 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 playerInventoryOverflow[id] = 0;
             world.selectedSlot = clamp(world.selectedSlot, 0, 8);
             copyInventoryToWorld();
-            savePlayerInventorySlots();
             requestAutosave();
         }
         lastInventoryMode = currentMode;
@@ -1522,53 +1514,36 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         autosavePending = true;
     }
 
-    /** Persist at most once per minute while playing; explicit pause/exit saves remain immediate. */
-    private void updateAutosave(long now) {
-        if (world == null || state == MENU || state == ERROR) {
-            autosaveWorld = null;
-            nextAutosaveAt = 0L;
-            autosavePending = false;
-            return;
-        }
-        if (autosaveWorld != world) {
-            autosaveWorld = world;
-            nextAutosaveAt = now + 60000L;
-            autosavePending = false;
-            return;
-        }
-        if (!autosavePending || now < nextAutosaveAt) return;
-
-        // Freeze the simulation while the two persistent records are written.
-        // This keeps player/world state stable during slower device storage I/O.
-        boolean resumePlaying = state == PLAYING;
-        if (resumePlaying) {
-            state = PAUSED;
-            clearKeys();
-        }
-        try {
-            copyInventoryToWorld();
-            savePlayerInventorySlots();
-            world.save();
-            autosavePending = false;
-            nextAutosaveAt = now + 60000L;
-        } finally {
-            if (resumePlaying && state == PAUSED) state = PLAYING;
-        }
-    }
-
+    /**
+     * Synchronizes transient UI inventory state into the live world object.
+     * This method deliberately performs no RecordStore writes.
+     */
     private void saveIfNeeded() {
         if (state == SURVIVAL_INVENTORY) closeSurvivalInventory();
         if (state == CHEST_INVENTORY) saveChestContents();
         if (state == FURNACE_INVENTORY) saveFurnaceContents();
-        if (world != null && state != MENU && state != ERROR) {
+        if (world != null && state != MENU && state != ERROR)
             copyInventoryToWorld();
-            savePlayerInventorySlots();
-            world.save();
-            autosaveWorld = world;
-            nextAutosaveAt = System.currentTimeMillis() + 60000L;
-            autosavePending = false;
-            refreshWorldList();
-        }
+    }
+
+    /**
+     * The only normal gameplay persistence point: invoked by explicit
+     * Save and Exit actions. The armor/inventory sidecar is written first.
+     */
+    private void saveWorldAndPlayerData() {
+        if (world == null || state == MENU || state == ERROR) return;
+        if (state == SURVIVAL_INVENTORY) closeSurvivalInventory();
+        if (state == CHEST_INVENTORY) saveChestContents();
+        if (state == FURNACE_INVENTORY) saveFurnaceContents();
+        ensurePlayerInventorySlotsInitialized();
+        reconcilePlayerInventorySlots();
+        copyInventoryToWorld();
+        savePlayerInventorySlots();
+        world.save();
+        autosaveWorld = world;
+        autosavePending = false;
+        nextAutosaveAt = 0L;
+        refreshWorldList();
     }
 
     private void refreshWorldList() {
@@ -2887,10 +2862,9 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         renderer.updateDayNight(world);
         renderer.updateCamera(world, cameraPitch);
         copyInventoryToWorld();
-        world.save();
+        // Dimension changes stay in memory until explicit Save and Exit.
         autosaveWorld = world;
-        nextAutosaveAt = System.currentTimeMillis() + 60000L;
-        autosavePending = false;
+        autosavePending = true;
     }
 
     private void openFurnace(int x,int y,int z) {
@@ -3426,7 +3400,6 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             playerSlotItems[source] = previous;
             playerSlotCounts[source] = previous == 0 ? 0 : 1;
         }
-        savePlayerInventorySlots();
         repaint();
         return true;
     }
@@ -3548,7 +3521,6 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             if (id > 0 && id < inventory.length && amount > 0) inventory[id] += amount;
         }
         for (int slot = 0; slot < 9; slot++) hotbar[slot] = playerSlotItems[27 + slot];
-        savePlayerInventorySlots();
         copyInventoryToWorld();
         state = PLAYING;
         repaint();
@@ -3700,7 +3672,6 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         // Route crafted output through the same stable-slot allocator as pickups.
         ensurePlayerInventorySlotsInitialized();
         reconcilePlayerInventorySlots();
-        savePlayerInventorySlots();
         copyInventoryToWorld();
         repaint();
     }
@@ -4759,8 +4730,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             else if (menuSelection == MENU_EXIT) app.closeGame();
         } else if (state == PAUSED) {
             if (pauseSelection == 0) { state = PLAYING; }
-            else if (pauseSelection == 1) { saveIfNeeded(); backToMenu(); }
-            else { saveIfNeeded(); app.closeGame(); }
+            else if (pauseSelection == 1) { saveWorldAndPlayerData(); backToMainMenu(); }
+            else { saveWorldAndPlayerData(); app.closeGame(); }
         } else if (state == ERROR) {
             if (errorMessage != null && errorMessage.indexOf("Controles") >= 0) state = MENU;
             else backToMenu();
@@ -4772,7 +4743,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             state = PAUSED;
             pauseSelection = 0;
             clearKeys();
-            saveIfNeeded();
+            // Pausing is not a save operation; changes remain in memory.
         }
     }
 
