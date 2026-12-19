@@ -134,7 +134,9 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private int debugMenuSequence;
     private int debugItemScroll;
     private int settingsSelection;
+    private int settingsScroll;
     private int settingsReturnState = MENU;
+    private int skinReturnState = SETTINGS;
     private int debugPlayerSelection;
     private int debugPlayerSkin;
     private int debugPlayerPose;
@@ -4036,10 +4038,10 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (state == SETTINGS) {
             int action = gameAction(keyCode);
             if (keyCode == KEY_NUM2 || action == UP) {
-                settingsSelection = (settingsSelection + 10) % 11;
+                settingsSelection = (settingsSelection + 9) % 10;
                 repaint();
             } else if (keyCode == KEY_NUM8 || action == DOWN) {
-                settingsSelection = (settingsSelection + 1) % 11;
+                settingsSelection = (settingsSelection + 1) % 10;
                 repaint();
             } else if (settingsSelection == 0 && (keyCode == KEY_NUM4 || action == LEFT)) changeFrameRate(-1);
             else if (settingsSelection == 0 && (keyCode == KEY_NUM6 || action == RIGHT)) changeFrameRate(1);
@@ -4047,7 +4049,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             else if (settingsSelection == 1 && (keyCode == KEY_NUM6 || action == RIGHT)) changeSensitivity(1);
             else if (settingsSelection == 2 && (keyCode == KEY_NUM4 || action == LEFT)) changeRenderDistance(-1);
             else if (settingsSelection == 2 && (keyCode == KEY_NUM6 || action == RIGHT)) changeRenderDistance(1);
-            else if (settingsSelection == 3 && (keyCode == KEY_NUM5 || action == FIRE)) openSkinSelect();
+            else if (settingsSelection == 3 && (keyCode == KEY_NUM5 || action == FIRE)) { skinReturnState=SETTINGS; openSkinSelect(); }
             else if (settingsSelection == 4 && (keyCode == KEY_NUM4 || action == LEFT ||
                     keyCode == KEY_NUM6 || action == RIGHT)) changeLanguage();
             else if (settingsSelection == 5 && (keyCode == KEY_NUM5 || action == FIRE)) {
@@ -4075,10 +4077,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 if (renderer != null) renderer.setLightingEnabled(lightingEnabled);
                 saveSettings();
                 repaint();
-            } else if (settingsSelection == 10 && (keyCode == KEY_NUM5 || action == FIRE)) {
-                openPlayerDebug();
-            }
-            else if (keyCode == KEY_NUM0 || keyCode == KEY_POUND) {
+            } else if (keyCode == KEY_NUM0 || keyCode == KEY_POUND) {
                 state = settingsReturnState;
                 repaint();
             }
@@ -4125,11 +4124,11 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 if (renderer != null) renderer.setPlayerSkinIndex(selectedPlayerSkin);
                 saveSettings();
                 skinGallery = null;
-                state = SETTINGS;
+                state = skinReturnState;
                 repaint();
             } else if (keyCode == KEY_NUM0 || keyCode == KEY_POUND) {
                 skinGallery = null;
-                state = SETTINGS;
+                state = skinReturnState;
                 repaint();
             }
             return;
@@ -5444,13 +5443,14 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             return;
         }
         if (state == MENU) {
-            int bh = Font.getDefaultFont().getHeight() + 8;
-            int step = bh + 5;
-            int first = h / 2 - (bh * 4 + 15) / 2 + 15;
-            if (y >= first - 3 && y < first + step * 4) {
-                int row = (y - first) / step;
-                if (row >= 0 && row < 4) { menuSelection = row; activateSelection(); }
-            }
+            int bh=Font.getDefaultFont().getHeight()+8, wide=Math.min(250,w-28), x0=(w-wide)/2;
+            int playY=Math.max(Math.max(8,h/12)+(title!=null?title.getHeight():30)+24,h/2-bh-38);
+            int secondY=playY+bh+5, bottomY=secondY+bh+5, smallWidth=(wide-7)/2;
+            int hangerSize=Math.min(42,Math.max(32,bh+12));
+            if(x>=w-hangerSize-12&&y>=h-hangerSize-12){skinReturnState=MENU;openSkinSelect();}
+            else if(y>=playY&&y<playY+bh){menuSelection=MENU_SINGLEPLAYER;activateSelection();}
+            else if(y>=secondY&&y<secondY+bh){menuSelection=MENU_LAN;activateSelection();}
+            else if(y>=bottomY&&y<bottomY+bh){menuSelection=x<(w-wide)/2+smallWidth+3?MENU_SETTINGS:MENU_EXIT;activateSelection();}
         } else if (state == LAN_MENU) {
             int bh = Font.getDefaultFont().getHeight() + 8;
             int step = bh + 7;
@@ -5513,13 +5513,12 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             int row = (y - (panelY + 40) + 13) / 27;
             if (row >= 0 && row < PAUSE_ROWS.length) { pauseSelection = row; activateSelection(); }
         } else if (state == SETTINGS) {
-            int panelY = Math.max(5, (h - 278) / 2);
-            int panelHeight = Math.min(h - panelY - 6, 278);
-            int rowStep = Math.min(22, Math.max(10, (panelHeight - 54) / 11));
-            int row = (y - (panelY + 32) + rowStep / 2) / rowStep;
-            if (row >= 0 && row < 11) {
+            int panelY=Math.max(5,(h-278)/2),panelHeight=Math.min(h-panelY-6,278),rowStep=24;
+            int visible=Math.max(1,(panelHeight-48)/rowStep);
+            int row=(y-(panelY+32)+rowStep/2)/rowStep+settingsScroll;
+            if(row>=0&&row<10&&y<panelY+32+visible*rowStep){
                 settingsSelection = row;
-                if (row == 3 || row == 5 || row == 6 || row == 7 || row == 9 || row == 10)
+                if (row == 3 || row == 5 || row == 6 || row == 7 || row == 9)
                     keyPressed(KEY_NUM5);
                 else if (row == 4) changeLanguage();
                 else if (row == 0) changeFrameRate(1);
@@ -5768,27 +5767,49 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             g.setFont(oldFont);
         }
         if (menuSplashText != null) {
-            // Minecraft-style splash: anchored over the logo's lower-right corner.
             int logoWidth = title != null ? title.getWidth() :
                     Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_LARGE).stringWidth("MeCraft");
             int logoHeight = title != null ? title.getHeight() : Font.getDefaultFont().getHeight();
-            int splashX = w / 2 + logoWidth / 3;
-            int splashY = logoY + logoHeight - Font.getDefaultFont().getHeight() / 2
-                    - Math.max(8, logoHeight / 6);
-            drawAnimatedMenuSplash(g, menuSplashText, splashX, splashY, w);
+            drawAnimatedMenuSplash(g, menuSplashText, w / 2 + logoWidth / 3,
+                    logoY + logoHeight - Font.getDefaultFont().getHeight() / 2
+                    - Math.max(8, logoHeight / 6), w);
         }
-        int buttonHeight = Font.getDefaultFont().getHeight() + 8;
-        int buttonStep = buttonHeight + 5;
-        int stackHeight = buttonHeight * 4 + 15;
-        int firstY = h / 2 - stackHeight / 2 + 15;
-        drawIndevMenuButton(g, lanLabel("Un jugador", "Singleplayer"), firstY, buttonHeight,
-                menuSelection == MENU_SINGLEPLAYER);
-        drawIndevMenuButton(g, lanLabel("Multijugador LAN", "LAN Multiplayer"), firstY + buttonStep, buttonHeight,
-                menuSelection == MENU_LAN);
-        drawIndevMenuButton(g, lanLabel("Ajustes", "Settings"), firstY + buttonStep * 2, buttonHeight,
-                menuSelection == MENU_SETTINGS);
-        drawIndevMenuButton(g, lanLabel("Salir", "Exit"), firstY + buttonStep * 3, buttonHeight,
-                menuSelection == MENU_EXIT);
+        int bh = Font.getDefaultFont().getHeight() + 8;
+        int wide = Math.min(250, w - 28);
+        int x = (w - wide) / 2;
+        int playY = Math.max(logoY + (title != null ? title.getHeight() : 30) + 24, h / 2 - bh - 38);
+        int secondY = playY + bh + 5;
+        int bottomY = secondY + bh + 5;
+        int smallWidth = (wide - 7) / 2;
+        drawBedrockMenuButton(g, lanLabel("Un jugador", "Play"), x, playY, wide, bh, menuSelection == MENU_SINGLEPLAYER);
+        drawBedrockMenuButton(g, lanLabel("Multijugador LAN", "LAN Multiplayer"), x, secondY, wide, bh, menuSelection == MENU_LAN);
+        drawBedrockMenuButton(g, lanLabel("Ajustes", "Options"), x, bottomY, smallWidth, bh, menuSelection == MENU_SETTINGS);
+        drawBedrockMenuButton(g, lanLabel("Salir", "Exit"), x + smallWidth + 7, bottomY, wide - smallWidth - 7, bh, menuSelection == MENU_EXIT);
+        int hangerSize = Math.min(42, Math.max(32, bh + 12));
+        drawHangerButton(g, w - hangerSize - 12, h - hangerSize - 12, hangerSize);
+    }
+
+    private void drawBedrockMenuButton(Graphics g, String label, int x, int y, int width, int height, boolean selected) {
+        g.setColor(18,18,18); g.fillRect(x+2,y+2,width,height);
+        g.setColor(selected?205:190,selected?205:190,selected?205:190); g.fillRect(x,y,width,height);
+        g.setColor(255,255,255); g.drawRect(x,y,width-1,height-1);
+        g.setColor(45,45,45); g.drawRect(x+2,y+2,width-5,height-5);
+        g.setColor(55,55,55);
+        g.drawString(Language.text(label),x+width/2,y+(height-Font.getDefaultFont().getHeight())/2,Graphics.TOP|Graphics.HCENTER);
+    }
+
+    private void drawHangerButton(Graphics g, int x, int y, int size) {
+        g.setColor(18,18,18); g.fillRect(x+2,y+2,size,size);
+        g.setColor(190,190,190); g.fillRect(x,y,size,size);
+        g.setColor(255,255,255); g.drawRect(x,y,size-1,size-1);
+        g.setColor(45,45,45); g.drawRect(x+2,y+2,size-5,size-5);
+        int cx=x+size/2, top=y+size/4;
+        g.setColor(55,55,55);
+        g.drawArc(cx-4,top-5,8,8,180,180);
+        g.drawLine(cx,top+2,cx,y+size/2);
+        g.drawLine(cx,y+size/2,x+size/5,y+size-size/4);
+        g.drawLine(x+size/5,y+size-size/4,x+size-size/5,y+size-size/4);
+        g.drawLine(x+size-size/5,y+size-size/4,cx,y+size/2);
     }
 
     /** Hidden diagnostics screen: every block/item ID, its displayed name and loaded icon. */
@@ -6327,40 +6348,34 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     private void drawSettings(Graphics g) {
-        int w = getWidth(), h = getHeight();
+        int w=getWidth(),h=getHeight();
         drawDirtBackground(g);
-        int panelY = Math.max(5, (h - 278) / 2);
-        int panelHeight = Math.min(h - panelY - 6, 278);
-        int rowStep = Math.min(22, Math.max(10, (panelHeight - 54) / 11));
-        int firstRowY = panelY + 32;
-        drawInsetPanel(g, 12, panelY, w - 24, panelHeight);
-        g.setColor(255, 244, 200);
-        g.drawString(Language.text("Ajustes"), w / 2, panelY + 10, Graphics.TOP | Graphics.HCENTER);
-        String frameRateLabel = language == Language.ENGLISH ? "FPS limit: " : "Límite FPS: ";
-        String[] sensitivityNames = new String[] { "Muy baja", "Baja", "Normal", "Alta", "Muy alta" };
-        String[] distanceNames = language == Language.ENGLISH ?
-                new String[] { "Short", "Normal", "Far", "Maximum", "Shortest" } :
-                new String[] { "Corta", "Normal", "Lejana", "Máxima", "Mínima" };
-        drawMenuItem(g, frameRateLabel + targetFrameRate + " FPS",
-                firstRowY, settingsSelection == 0);
-        drawMenuItem(g, "Sensibilidad: " + sensitivityNames[cameraSensitivity], firstRowY + rowStep,
-                settingsSelection == 1);
-        drawMenuItem(g, "Render: " + distanceNames[renderDistance],
-                firstRowY + rowStep * 2, settingsSelection == 2);
-        drawMenuItem(g, "Skin del jugador", firstRowY + rowStep * 3, settingsSelection == 3);
-        drawMenuItem(g, "Idioma: " + (language == Language.ENGLISH ? "English" : "Español"),
-                firstRowY + rowStep * 4, settingsSelection == 4);
-        drawMenuItem(g, "Controles", firstRowY + rowStep * 5, settingsSelection == 5);
-        drawMenuItem(g, "Controles tactiles: " + (touchEnabled ? "Si" : "No"),
-                firstRowY + rowStep * 6, settingsSelection == 6);
-        drawMenuItem(g, "Modo económico: " + (economicMode ? "Si" : "No"),
-                firstRowY + rowStep * 7, settingsSelection == 7);
-        drawMenuItem(g, "Volumen del juego: " + gameVolume + "%",
-                firstRowY + rowStep * 8, settingsSelection == 8);
-        drawMenuItem(g, "Iluminación: " + (lightingEnabled ? "Activada" : "Desactivada"),
-                firstRowY + rowStep * 9, settingsSelection == 9);
-        drawMenuItem(g, "Debug del jugador",
-                firstRowY + rowStep * 10, settingsSelection == 10);
+        int panelY=Math.max(5,(h-278)/2), panelHeight=Math.min(h-panelY-6,278);
+        final int rowStep=24, firstRowY=panelY+32, count=10;
+        int visible=Math.max(1,(panelHeight-48)/rowStep);
+        if(settingsSelection<settingsScroll)settingsScroll=settingsSelection;
+        if(settingsSelection>=settingsScroll+visible)settingsScroll=settingsSelection-visible+1;
+        if(settingsScroll>count-visible)settingsScroll=Math.max(0,count-visible);
+        drawInsetPanel(g,12,panelY,w-24,panelHeight);
+        g.setColor(255,244,200);g.drawString(Language.text("Ajustes"),w/2,panelY+10,Graphics.TOP|Graphics.HCENTER);
+        String frameRateLabel=language==Language.ENGLISH?"FPS limit: ":"Límite FPS: ";
+        String[] sensitivityNames={"Muy baja","Baja","Normal","Alta","Muy alta"};
+        String[] distanceNames=language==Language.ENGLISH?new String[]{"Short","Normal","Far","Maximum","Shortest"}:new String[]{"Corta","Normal","Lejana","Máxima","Mínima"};
+        String[] labels={
+            frameRateLabel+targetFrameRate+" FPS",
+            "Sensibilidad: "+sensitivityNames[cameraSensitivity],
+            "Render: "+distanceNames[renderDistance],
+            language==Language.ENGLISH?"Player skin":"Skin del jugador",
+            "Idioma: "+(language==Language.ENGLISH?"English":"Español"),
+            language==Language.ENGLISH?"Controls":"Controles",
+            "Controles tactiles: "+(touchEnabled?"Si":"No"),
+            "Modo económico: "+(economicMode?"Si":"No"),
+            "Volumen del juego: "+gameVolume+"%",
+            "Iluminación: "+(lightingEnabled?"Activada":"Desactivada")
+        };
+        for(int row=0;row<visible;row++){int index=settingsScroll+row;if(index>=count)break;drawMenuItem(g,labels[index],firstRowY+row*rowStep,settingsSelection==index);}
+        if(settingsScroll>0){g.setColor(255,236,196);g.drawString("^",w-23,panelY+30,Graphics.TOP|Graphics.HCENTER);}
+        if(settingsScroll+visible<count){g.setColor(255,236,196);g.drawString("v",w-23,panelY+panelHeight-19,Graphics.TOP|Graphics.HCENTER);}
     }
 
     private void openPlayerDebug() {
