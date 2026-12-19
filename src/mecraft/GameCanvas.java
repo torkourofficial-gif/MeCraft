@@ -5821,13 +5821,13 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         try {
             if (menuPlayerPreview == null || menuPreviewSkin != selectedPlayerSkin) {
                 menuPlayerPreview = new InventoryPlayerPreview(
-                        GameAssets.playerSkin(selectedPlayerSkin), 68, 100, true, 0.0f);
+                        GameAssets.playerSkin(selectedPlayerSkin), 60, 88, true, 0.0f);
                 menuPreviewSkin = selectedPlayerSkin;
             }
             Graphics3D graphics3D = Graphics3D.getInstance();
             graphics3D.bindTarget(g);
             try {
-                int previewWidth = 64, previewHeight = 94;
+                int previewWidth = 56, previewHeight = 82;
                 graphics3D.setViewport(hangerX + (hangerSize - previewWidth) / 2,
                         hangerY - previewHeight - 8, previewWidth, previewHeight);
                 menuPlayerPreview.render(graphics3D);
