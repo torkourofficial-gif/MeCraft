@@ -5444,7 +5444,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         }
         if (state == MENU) {
             int bh=Font.getDefaultFont().getHeight()+8, hangerSize=Math.min(44,Math.max(36,bh+14));
-            int menuX=10, hangerX=w-hangerSize-10, menuWidth=Math.max(80,hangerX-8-menuX);
+            int menuWidth=Math.min(420,Math.max(80,w-hangerSize-32));
+            int groupWidth=menuWidth+8+hangerSize, menuX=(w-groupWidth)/2, hangerX=menuX+menuWidth+8;
             int playY=Math.max(Math.max(8,h/12)+(title!=null?title.getHeight():30)+24,h/2-bh-38);
             int secondY=playY+bh+5, bottomY=secondY+bh+5, halfWidth=(menuWidth-6)/2;
             int hangerY=secondY+(bh-hangerSize)/2;
@@ -5780,9 +5781,11 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         int bh = Font.getDefaultFont().getHeight() + 8;
         int hangerSize = Math.min(44, Math.max(36, bh + 14));
         int sideGap = 8;
-        int menuX = 10;
-        int hangerX = w - hangerSize - 10;
-        int menuWidth = Math.max(80, hangerX - sideGap - menuX);
+        // Keep the button column compact even on wide landscape screens.
+        int menuWidth = Math.min(420, Math.max(80, w - hangerSize - 32));
+        int groupWidth = menuWidth + sideGap + hangerSize;
+        int menuX = (w - groupWidth) / 2;
+        int hangerX = menuX + menuWidth + sideGap;
         int playY = Math.max(logoY + (title != null ? title.getHeight() : 30) + 24, h / 2 - bh - 38);
         int secondY = playY + bh + 5;
         int bottomY = secondY + bh + 5;
