@@ -276,6 +276,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private Image inventoryTexture;
     private InventoryPlayerPreview inventoryPlayerPreview;
     private int inventoryPreviewSkin = -1;
+    private InventoryPlayerPreview menuPlayerPreview;
+    private int menuPreviewSkin = -1;
     private Image terrainTexture;
     private final Image[] blockIcons = new Image[Block.COUNT];
     private final Image[] itemIcons = new Image[ItemCatalog.COUNT];
@@ -5170,7 +5172,22 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         else if (state == SKIN_SELECT) drawSkinSelect(g);
         else if (state == DEBUG_ITEMS) drawDebugItems(g);
         else drawMenu(g);
-        if (touchEnabled && isTouchBackState(state)) drawTouchBackButton(g);
+        if (touchEnabled && isTouchBackState(state)) {
+            drawTouchBackButton(g);
+        } else if (isMenuBackHintState(state)) {
+            g.setColor(235, 220, 190);
+            g.drawString(lanLabel("0: Volver", "0: Back"), getWidth() / 2,
+                    getHeight() - Font.getDefaultFont().getHeight() - 3,
+                    Graphics.BOTTOM | Graphics.HCENTER);
+        }
+    }
+
+    private boolean isMenuBackHintState(int currentState) {
+        return currentState == WORLD_SELECT || currentState == WORLD_OPTIONS ||
+                currentState == WORLD_DELETE || currentState == WORLD_CREATE ||
+                currentState == SETTINGS || currentState == CONTROLS ||
+                currentState == SKIN_SELECT || currentState == LAN_MENU ||
+                currentState == PLAYER_DEBUG || currentState == DEBUG_ITEMS;
     }
 
     /** Black eyelids close over the view during sleep, then reopen after dawn. */
@@ -5799,6 +5816,26 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         drawIndevMenuButtonAt(g, lanLabel("Salir", "Exit"), menuX + halfWidth + 6, bottomY,
                 menuWidth - halfWidth - 6, bh, menuSelection == MENU_EXIT);
         int hangerY = secondY + (bh - hangerSize) / 2;
+        // Show the currently selected player skin above the hanger shortcut.
+        try {
+            if (menuPlayerPreview == null || menuPreviewSkin != selectedPlayerSkin) {
+                menuPlayerPreview = new InventoryPlayerPreview(
+                        GameAssets.playerSkin(selectedPlayerSkin), 40, 56);
+                menuPreviewSkin = selectedPlayerSkin;
+            }
+            Graphics3D graphics3D = Graphics3D.getInstance();
+            graphics3D.bindTarget(g);
+            try {
+                int previewWidth = 34, previewHeight = 46;
+                graphics3D.setViewport(hangerX + (hangerSize - previewWidth) / 2,
+                        hangerY - previewHeight - 3, previewWidth, previewHeight);
+                menuPlayerPreview.render(graphics3D);
+            } finally {
+                graphics3D.releaseTarget();
+            }
+        } catch (Throwable ignored) {
+            // Keep the hanger button usable even on devices without preview support.
+        }
         drawHangerButton(g, hangerX, hangerY, hangerSize, menuSelection == 4);
     }
 
