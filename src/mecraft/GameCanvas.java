@@ -3193,73 +3193,32 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     private void drawChest(Graphics g) {
-        int w = getWidth(), h = getHeight(), pw = 176, ph = 166;
-        int left = (w - pw) / 2, top = (h - ph) / 2;
-
-        // Alpha 1.2.6 container.png chest background is exactly 176x166.
-        // Never crop the extra atlas area below it: that area belongs to
-        // other GUI elements and is what made the chest look like the title UI.
-        if (containerTexture != null && containerTexture.getWidth() >= pw &&
-                containerTexture.getHeight() >= ph) {
-            g.drawRegion(containerTexture, 0, 0, pw, ph, Sprite.TRANS_NONE,
-                    left, top, Graphics.TOP | Graphics.LEFT);
-        } else {
-            g.setColor(198, 198, 198); g.fillRect(left, top, pw, ph);
-            g.setColor(35, 35, 35); g.drawRect(left, top, pw - 1, ph - 1);
+        int w=getWidth(),h=getHeight(),pw=ui(176),ph=ui(166),pitch=ui(18);
+        int left=(w-pw)/2,top=(h-ph)/2;
+        if(uiScale==1.0f&&containerTexture!=null&&containerTexture.getWidth()>=176&&containerTexture.getHeight()>=166)
+            g.drawRegion(containerTexture,0,0,176,166,Sprite.TRANS_NONE,left,top,Graphics.TOP|Graphics.LEFT);
+        else{g.setColor(198,198,198);g.fillRect(left,top,pw,ph);g.setColor(35,35,35);g.drawRect(left,top,pw-1,ph-1);}
+        g.setColor(35,35,35);g.drawString(Language.text("Cofre"),left+ui(8),top+ui(6),Graphics.TOP|Graphics.LEFT);
+        g.drawString(Language.text("Inventario"),left+ui(8),top+ui(73),Graphics.TOP|Graphics.LEFT);
+        for(int i=0;i<27;i++){
+            int x=left+ui(8)+(i%9)*pitch,y=top+ui(18)+(i/9)*pitch;
+            if(i==chestSelection){g.setColor(255,255,160);g.drawRect(x-1,y-1,ui(17),ui(17));}
+            if(chestItems[i]>0&&chestCounts[i]>0){drawIcon(g,chestItems[i],x,y,false);if(chestCounts[i]>1)
+                drawOutlinedCount(g,Integer.toString(chestCounts[i]),x+ui(16),y+ui(16),Graphics.RIGHT|Graphics.BOTTOM);}
         }
-
-        g.setColor(35, 35, 35);
-        g.drawString(Language.text("Cofre"), left + 8, top + 6, Graphics.TOP | Graphics.LEFT);
-        g.drawString(Language.text("Inventario"), left + 8, top + 73, Graphics.TOP | Graphics.LEFT);
-
-        // Chest inventory: 3 rows x 9 columns, matching vanilla slot anchors.
-        for (int i = 0; i < 27; i++) {
-            int x = left + 8 + (i % 9) * 18;
-            int y = top + 18 + (i / 9) * 18;
-            if (i == chestSelection) {
-                g.setColor(255, 255, 160);
-                g.drawRect(x - 1, y - 1, 17, 17);
-            }
-            if (chestItems[i] > 0 && chestCounts[i] > 0) {
-                drawIcon(g, chestItems[i], x, y, false);
-                if (chestCounts[i] > 1)
-                    drawOutlinedCount(g, Integer.toString(chestCounts[i]), x + 16, y + 16,
-                            Graphics.RIGHT | Graphics.BOTTOM);
-            }
+        for(int i=0;i<27;i++){
+            int x=left+ui(8)+(i%9)*pitch,y=top+ui(85)+(i/9)*pitch;
+            if(chestSelection>=27&&chestSelection<54&&i==chestSelection-27){g.setColor(255,255,160);g.drawRect(x-1,y-1,ui(17),ui(17));}
+            int id=inventoryCellItem(i);
+            if(id>0&&id<ItemCatalog.COUNT){drawIcon(g,id,x,y,false);if(!ItemCatalog.isTool(id)&&inventory[id]>1)
+                drawOutlinedCount(g,Integer.toString(inventory[id]),x+ui(16),y+ui(16),Graphics.RIGHT|Graphics.BOTTOM);}
         }
-
-        // Player inventory: 3 rows and a hotbar, all 36 slots. These rows
-        // were missing before, leaving the chest GUI visibly incomplete.
-        for (int i = 0; i < 27; i++) {
-            int x = left + 8 + (i % 9) * 18;
-            int y = top + 85 + (i / 9) * 18;
-            if (chestSelection >= 27 && chestSelection < 54 && i == chestSelection - 27) {
-                g.setColor(255, 255, 160); g.drawRect(x - 1, y - 1, 17, 17);
-            }
-            int id = inventoryCellItem(i);
-            if (id > 0 && id < ItemCatalog.COUNT) {
-                drawIcon(g, id, x, y, false);
-                if (!ItemCatalog.isTool(id) && inventory[id] > 1)
-                    drawOutlinedCount(g, Integer.toString(inventory[id]), x + 16, y + 16,
-                            Graphics.RIGHT | Graphics.BOTTOM);
-            }
-        }
-        for (int i = 0; i < 9; i++) {
-            int x = left + 8 + i * 18, y = top + 143;
-            if (i == world.selectedSlot) {
-                g.setColor(255, 255, 160);
-                g.drawRect(x - 1, y - 1, 17, 17);
-            }
-            if (chestSelection >= 54 && chestSelection - 54 == i) {
-                g.setColor(255, 255, 160); g.drawRect(x - 1, y - 1, 17, 17);
-            }
-            int id = hotbar[i];
-            if (id > 0 && id < ItemCatalog.COUNT && inventory[id] > 0) {
-                drawIcon(g, id, x, y, false);
-                if (!ItemCatalog.isTool(id) && inventory[id] > 1)
-                    drawOutlinedCount(g, Integer.toString(inventory[id]), x + 16, y + 16,
-                            Graphics.RIGHT | Graphics.BOTTOM);
-            }
+        for(int i=0;i<9;i++){
+            int x=left+ui(8)+i*pitch,y=top+ui(143);
+            if(i==world.selectedSlot||chestSelection>=54&&chestSelection-54==i){g.setColor(255,255,160);g.drawRect(x-1,y-1,ui(17),ui(17));}
+            int id=hotbar[i];
+            if(id>0&&id<ItemCatalog.COUNT&&inventory[id]>0){drawIcon(g,id,x,y,false);if(!ItemCatalog.isTool(id)&&inventory[id]>1)
+                drawOutlinedCount(g,Integer.toString(inventory[id]),x+ui(16),y+ui(16),Graphics.RIGHT|Graphics.BOTTOM);}
         }
     }
 
@@ -3629,81 +3588,50 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     private void drawSurvivalInventory(Graphics g) {
-        int w = getWidth(), h = getHeight();
-        int left = (w - 176) / 2, top = (h - 166) / 2;
-        if (inventoryTexture != null && inventoryTexture.getWidth() >= 176 &&
-                inventoryTexture.getHeight() >= 166) {
-            g.drawRegion(inventoryTexture, 0, 0, 176, 166, Sprite.TRANS_NONE,
-                    left, top, Graphics.TOP | Graphics.LEFT);
-        } else {
-            g.setColor(198, 198, 198); g.fillRect(left, top, 176, 166);
-            g.setColor(35, 35, 35); g.drawRect(left, top, 175, 165);
-        }
-
-        // inventory.png layout: preview x=25..78/y=7..78;
-        // backpack slots begin at (7,83), hotbar at (7,141), 18px pitch.
-        for (int slot = 0; slot < PLAYER_INVENTORY_SLOTS; slot++) {
-            int x = left + 7 + (slot % 9) * 18;
-            int y = slot < 27 ? top + 83 + (slot / 9) * 18 : top + 141;
-            int id = playerSlotItems[slot], amount = playerSlotCounts[slot];
-            if (slot == playerInventorySelection) {
-                g.setColor(255, 255, 255);
-                g.drawRect(x, y, 17, 17);
-            }
-            if (id > 0 && id < ItemCatalog.COUNT && amount > 0) {
-                drawIcon(g, id, x + 1, y + 1, false);
-                if (amount > 1 && !ItemCatalog.isTool(id))
-                    drawOutlinedCount(g, Integer.toString(amount), x + 16, y + 16,
-                            Graphics.RIGHT | Graphics.BOTTOM);
-                if (ItemCatalog.isTool(id)) drawDurability(g, id, x + 1, y + 16);
+        int w=getWidth(),h=getHeight(),pw=ui(176),ph=ui(166),pitch=ui(18);
+        int left=(w-pw)/2,top=(h-ph)/2;
+        if(uiScale==1.0f&&inventoryTexture!=null&&inventoryTexture.getWidth()>=176&&inventoryTexture.getHeight()>=166)
+            g.drawRegion(inventoryTexture,0,0,176,166,Sprite.TRANS_NONE,left,top,Graphics.TOP|Graphics.LEFT);
+        else{g.setColor(198,198,198);g.fillRect(left,top,pw,ph);g.setColor(35,35,35);g.drawRect(left,top,pw-1,ph-1);}
+        for(int slot=0;slot<PLAYER_INVENTORY_SLOTS;slot++){
+            int x=left+ui(7)+(slot%9)*pitch;
+            int y=slot<27?top+ui(83)+(slot/9)*pitch:top+ui(141);
+            int id=playerSlotItems[slot],amount=playerSlotCounts[slot];
+            if(slot==playerInventorySelection){g.setColor(255,255,255);g.drawRect(x,y,ui(17),ui(17));}
+            if(id>0&&id<ItemCatalog.COUNT&&amount>0){
+                drawIcon(g,id,x+ui(1),y+ui(1),false);
+                if(amount>1&&!ItemCatalog.isTool(id))drawOutlinedCount(g,Integer.toString(amount),x+ui(16),y+ui(16),Graphics.RIGHT|Graphics.BOTTOM);
+                if(ItemCatalog.isTool(id))drawDurability(g,id,x+ui(1),y+ui(16));
             }
         }
-        if (playerInventoryHeldItem > 0) {
-            int x = left + 8 + (playerInventorySelection % 9) * 18;
-            int y = playerInventorySelection < 27 ?
-                    top + 84 + (playerInventorySelection / 9) * 18 : top + 142;
-            drawIcon(g, playerInventoryHeldItem, x, y, false);
-            if (playerInventoryHeldCount > 1)
-                drawOutlinedCount(g, Integer.toString(playerInventoryHeldCount), x + 16, y + 16,
-                        Graphics.RIGHT | Graphics.BOTTOM);
+        if(playerInventoryHeldItem>0){
+            int x=left+ui(8)+(playerInventorySelection%9)*pitch;
+            int y=playerInventorySelection<27?top+ui(84)+(playerInventorySelection/9)*pitch:top+ui(142);
+            drawIcon(g,playerInventoryHeldItem,x,y,false);
+            if(playerInventoryHeldCount>1)drawOutlinedCount(g,Integer.toString(playerInventoryHeldCount),x+ui(16),y+ui(16),Graphics.RIGHT|Graphics.BOTTOM);
         }
-        // Four dedicated armor slots are already drawn in inventory.png beside the player preview.
-        for (int armorSlot = 0; armorSlot < 4; armorSlot++) {
-            int armorId = equippedArmor[armorSlot];
-            if (armorId > 0) drawIcon(g, armorId, left + 8, top + 8 + armorSlot * 18, false);
+        for(int armorSlot=0;armorSlot<4;armorSlot++){
+            int armorId=equippedArmor[armorSlot];if(armorId>0)drawIcon(g,armorId,left+ui(8),top+ui(8)+armorSlot*ui(18),false);
         }
-        drawInventoryPlayerPreview(g, left, top);
-        // Controls hint sits just below the inventory panel.
-        g.setColor(35, 35, 35);
-        g.drawString(Language.text("3 equipar  5 mover  # cerrar  * crafteo"),
-                w / 2, top + 168, Graphics.TOP | Graphics.HCENTER);
+        drawInventoryPlayerPreview(g,left,top);
+        g.setColor(35,35,35);
+        g.drawString(Language.text("3 equipar  5 mover  # cerrar  * crafteo"),w/2,top+ui(168),Graphics.TOP|Graphics.HCENTER);
     }
 
-    private void drawInventoryPlayerPreview(Graphics g, int left, int top) {
-        try {
-            if (inventoryPlayerPreview == null || inventoryPreviewSkin != skinSelection) {
-                Image skin = GameAssets.playerSkin(skinSelection);
-                inventoryPlayerPreview = new InventoryPlayerPreview(skin, 54, 72);
-                inventoryPreviewSkin = skinSelection;
+    private void drawInventoryPlayerPreview(Graphics g,int left,int top){
+        try{
+            if(inventoryPlayerPreview==null||inventoryPreviewSkin!=skinSelection){
+                Image skin=GameAssets.playerSkin(skinSelection);
+                inventoryPlayerPreview=new InventoryPlayerPreview(skin,ui(54),ui(72));
+                inventoryPreviewSkin=skinSelection;
             }
-            int selectedColumn = playerInventorySelection % 9;
-            int selectedRow = playerInventorySelection < 27 ?
-                    playerInventorySelection / 9 : 3;
-            float lookYaw = -22.0f + (selectedColumn - 4) * 5.0f;
-            float lookPitch = (selectedRow - 1) * 4.0f;
-            inventoryPlayerPreview.lookAt(lookYaw, lookPitch);
-            inventoryPlayerPreview.setArmor(equippedArmor);
-            Graphics3D graphics3D = Graphics3D.getInstance();
-            graphics3D.bindTarget(g);
-            try {
-                graphics3D.setViewport(left + 25, top + 7, 54, 72);
-                inventoryPlayerPreview.render(graphics3D);
-            } finally {
-                graphics3D.releaseTarget();
-            }
-        } catch (Throwable ignored) {
-            // Keep the inventory usable if a device lacks enough M3G resources.
-        }
+            int selectedColumn=playerInventorySelection%9,selectedRow=playerInventorySelection<27?playerInventorySelection/9:3;
+            float lookYaw=-22.0f+(selectedColumn-4)*5.0f,lookPitch=(selectedRow-1)*4.0f;
+            inventoryPlayerPreview.lookAt(lookYaw,lookPitch);inventoryPlayerPreview.setArmor(equippedArmor);
+            Graphics3D graphics3D=Graphics3D.getInstance();graphics3D.bindTarget(g);
+            try{graphics3D.setViewport(left+ui(25),top+ui(7),ui(54),ui(72));inventoryPlayerPreview.render(graphics3D);}
+            finally{graphics3D.releaseTarget();}
+        }catch(Throwable ignored){}
     }
 
     private void openCrafting(boolean workbench) {
@@ -5508,12 +5436,12 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             return;
         }
         if (state == MENU) {
-            int bh=Font.getDefaultFont().getHeight()+8, hangerSize=Math.min(36,Math.max(30,bh+4));
-            int menuWidth=Math.min(330,Math.max(80,Math.min(w-hangerSize-32,(w*38)/100)));
-            int menuX=(w-menuWidth)/2, hangerX=menuX+menuWidth+12;
-            int playY=Math.max(Math.max(8,h/12)+(title!=null?title.getHeight():30)+24,h/2-bh-38);
-            int secondY=playY+bh+5, bottomY=secondY+bh+5, halfWidth=(menuWidth-6)/2;
-            int hangerY=secondY+(bh-hangerSize)/2;
+            int bh=Font.getDefaultFont().getHeight()+ui(8),hangerSize=ui(Math.min(36,Math.max(30,Font.getDefaultFont().getHeight()+12)));
+            int menuWidth=Math.min(ui(330),Math.max(ui(80),Math.min(w-hangerSize-ui(32),(w*38)/100)));
+            int menuX=(w-menuWidth)/2,hangerX=menuX+menuWidth+ui(12);
+            int playY=Math.max(Math.max(ui(8),h/12)+(title!=null?title.getHeight():ui(30))+ui(24),h/2-bh-ui(38));
+            int secondY=playY+bh+ui(5),bottomY=secondY+bh+ui(5),halfWidth=(menuWidth-ui(6))/2;
+            int hangerY=bottomY+(bh-hangerSize)/2+ui(28);
             if(x>=hangerX-3&&x<hangerX+hangerSize+3&&y>=hangerY-3&&y<hangerY+hangerSize+3){menuSelection=4;skinReturnState=MENU;openSkinSelect();}
             else if(x>=menuX&&x<menuX+menuWidth&&y>=playY&&y<playY+bh){menuSelection=MENU_SINGLEPLAYER;activateSelection();}
             else if(x>=menuX&&x<menuX+menuWidth&&y>=secondY&&y<secondY+bh){menuSelection=MENU_LAN;activateSelection();}
@@ -5613,15 +5541,15 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         } else if (state == ERROR) keyPressed(KEY_NUM5);
         else if (state == GAME_OVER) keyPressed(KEY_NUM5);
         else if (state == SURVIVAL_INVENTORY) {
-            int left = (w - 176) / 2, top = (h - 166) / 2;
-            if (x >= left + 7 && x < left + 169 && y >= top + 83 && y < top + 160) {
-                int col = (x - (left + 7)) / 18;
+            int left = (w - ui(176)) / 2, top = (h - ui(166)) / 2;
+            if (x >= left + 7 && x < left + ui(169) && y >= top + 83 && y < top + ui(160)) {
+                int col = (x - (left + ui(7))) / ui(18);
                 if (col < 0) col = 0; if (col > 8) col = 8;
-                int row = y < top + 137 ? (y - (top + 83)) / 18 : 3;
+                int row = y < top + 137 ? (y - (top + ui(83))) / ui(18) : 3;
                 if (row < 0) row = 0; if (row > 3) row = 3;
                 playerInventorySelection = row * 9 + col;
                 clickPlayerInventorySlot();
-            } else if (y > top + 166 || y < top || x < left || x > left + 176) closeSurvivalInventory();
+            } else if (y > top + ui(166) || y < top || x < left || x > left + ui(176)) closeSurvivalInventory();
             repaint();
         } else if (state == INVENTORY || state == WORKBENCH) {
             if (y > h - 45) craftSelected();
@@ -5638,24 +5566,24 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 }
             }
         } else if (state == FURNACE_INVENTORY) {
-            int left=(w-176)/2,top=(h-166)/2;int[] sx={56,56,116},sy={17,53,35};boolean hit=false;
-            for(int i=0;i<3;i++)if(x>=left+sx[i]&&x<left+sx[i]+18&&y>=top+sy[i]&&y<top+sy[i]+18){furnaceSelection=i;hit=true;break;}
-            if(!hit&&x>=left+8&&x<left+170&&y>=top+85&&y<top+162){int col=(x-left-8)/18;if(col<0)col=0;if(col>8)col=8;
-                if(y<top+139){int row=(y-top-85)/18;if(row<0)row=0;if(row>2)row=2;furnaceSelection=3+row*9+col;furnacePlayerSelection=row*9+col;}
+            int left=(w-ui(176))/2,top=(h-ui(166))/2;int[] sx={56,56,116},sy={17,53,35};boolean hit=false;
+            for(int i=0;i<3;i++)if(x>=left+ui(sx[i])&&x<left+ui(sx[i])+ui(18)&&y>=top+ui(sy[i])&&y<top+ui(sy[i])+ui(18)){furnaceSelection=i;hit=true;break;}
+            if(!hit&&x>=left+ui(8)&&x<left+ui(170)&&y>=top+ui(85)&&y<top+ui(162)){int col=(x-left-ui(8))/ui(18);if(col<0)col=0;if(col>8)col=8;
+                if(y<top+139){int row=(y-top-ui(85))/ui(18);if(row<0)row=0;if(row>2)row=2;furnaceSelection=3+row*9+col;furnacePlayerSelection=row*9+col;}
                 else{furnaceSelection=30+col;furnacePlayerSelection=27+col;}}
             if(hit){if(furnaceSelection==2||furnaceCounts[furnaceSelection]>0)transferFurnaceSlot();}
             else if(x>=left+8&&x<left+170&&y>=top+85&&y<top+162)transferFurnaceSlot();
             else if(y>top+166||x<left||x>left+176)closeCrafting();repaint();
         } else if (state == CHEST_INVENTORY) {
-            int left = (w - 176) / 2, top = (h - 166) / 2;
-            if (x >= left + 7 && x < left + 8 + 9 * 18 &&
-                    y >= top + 17 && y < top + 162) {
-                int col = (x - (left + 8)) / 18;
+            int left = (w - ui(176)) / 2, top = (h - ui(166)) / 2;
+            if (x >= left + ui(7) && x < left + ui(8 + 9 * 18) &&
+                    y >= top + ui(17) && y < top + ui(162)) {
+                int col = (x - (left + ui(8))) / ui(18);
                 if (col < 0) col = 0;
                 if (col > 8) col = 8;
-                if (y < top + 73) chestSelection = ((y - (top + 18)) / 18) * 9 + col;
-                else if (y < top + 141) {
-                    int row = (y - (top + 85)) / 18;
+                if (y < top + ui(73)) chestSelection = ((y - (top + ui(18))) / ui(18)) * 9 + col;
+                else if (y < top + ui(141)) {
+                    int row = (y - (top + ui(85))) / ui(18);
                     if (row < 0) row = 0;
                     if (row > 2) row = 2;
                     chestSelection = 27 + row * 9 + col;
