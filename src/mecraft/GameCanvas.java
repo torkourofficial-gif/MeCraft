@@ -5038,12 +5038,19 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     protected synchronized void sizeChanged(int width, int height) {
         if (width > 0 && height > 0) {
+            float previousScale = uiScale;
             boolean landscape = width > height;
             float scaleX = width / (float)(landscape ? 320 : 240);
             float scaleY = height / (float)(landscape ? 240 : 320);
             uiScale = Math.min(scaleX, scaleY);
             if (uiScale < 1.0f) uiScale = 1.0f;
             if (uiScale > 3.0f) uiScale = 3.0f;
+            if (previousScale != uiScale) {
+                menuPlayerPreview = null;
+                menuPreviewSkin = -1;
+                inventoryPlayerPreview = null;
+                inventoryPreviewSkin = -1;
+            }
         }
         if (renderer != null) renderer.resize(width, height);
         if (skinGallery != null) skinGallery.resize(width - ui(16), Math.max(1, height - ui(120)));
