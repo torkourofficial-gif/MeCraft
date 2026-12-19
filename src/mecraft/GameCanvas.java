@@ -5443,14 +5443,17 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             return;
         }
         if (state == MENU) {
-            int bh=Font.getDefaultFont().getHeight()+8, wide=Math.min(250,w-28), x0=(w-wide)/2;
+            int bh=Font.getDefaultFont().getHeight()+8, hangerSize=Math.min(44,Math.max(36,bh+14));
+            int menuX=10, hangerX=w-hangerSize-10, menuWidth=Math.max(80,hangerX-8-menuX);
             int playY=Math.max(Math.max(8,h/12)+(title!=null?title.getHeight():30)+24,h/2-bh-38);
-            int secondY=playY+bh+5, bottomY=secondY+bh+5, smallWidth=(wide-7)/2;
-            int hangerSize=Math.min(42,Math.max(32,bh+12));
-            if(x>=w-hangerSize-12&&y>=h-hangerSize-12){skinReturnState=MENU;openSkinSelect();}
-            else if(y>=playY&&y<playY+bh){menuSelection=MENU_SINGLEPLAYER;activateSelection();}
-            else if(y>=secondY&&y<secondY+bh){menuSelection=MENU_LAN;activateSelection();}
-            else if(y>=bottomY&&y<bottomY+bh){menuSelection=x<(w-wide)/2+smallWidth+3?MENU_SETTINGS:MENU_EXIT;activateSelection();}
+            int secondY=playY+bh+5, bottomY=secondY+bh+5, halfWidth=(menuWidth-6)/2;
+            int hangerY=secondY+(bh-hangerSize)/2;
+            if(x>=hangerX&&x<hangerX+hangerSize&&y>=hangerY&&y<hangerY+hangerSize){skinReturnState=MENU;openSkinSelect();}
+            else if(x>=menuX&&x<menuX+menuWidth&&y>=playY&&y<playY+bh){menuSelection=MENU_SINGLEPLAYER;activateSelection();}
+            else if(x>=menuX&&x<menuX+menuWidth&&y>=secondY&&y<secondY+bh){menuSelection=MENU_LAN;activateSelection();}
+            else if(y>=bottomY&&y<bottomY+bh&&x>=menuX&&x<menuX+menuWidth){
+                menuSelection=x<menuX+halfWidth+3?MENU_SETTINGS:MENU_EXIT;activateSelection();
+            }
         } else if (state == LAN_MENU) {
             int bh = Font.getDefaultFont().getHeight() + 8;
             int step = bh + 7;
@@ -5775,41 +5778,64 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                     - Math.max(8, logoHeight / 6), w);
         }
         int bh = Font.getDefaultFont().getHeight() + 8;
-        int wide = Math.min(250, w - 28);
-        int x = (w - wide) / 2;
+        int hangerSize = Math.min(44, Math.max(36, bh + 14));
+        int sideGap = 8;
+        int menuX = 10;
+        int hangerX = w - hangerSize - 10;
+        int menuWidth = Math.max(80, hangerX - sideGap - menuX);
         int playY = Math.max(logoY + (title != null ? title.getHeight() : 30) + 24, h / 2 - bh - 38);
         int secondY = playY + bh + 5;
         int bottomY = secondY + bh + 5;
-        int smallWidth = (wide - 7) / 2;
-        drawBedrockMenuButton(g, lanLabel("Un jugador", "Play"), x, playY, wide, bh, menuSelection == MENU_SINGLEPLAYER);
-        drawBedrockMenuButton(g, lanLabel("Multijugador LAN", "LAN Multiplayer"), x, secondY, wide, bh, menuSelection == MENU_LAN);
-        drawBedrockMenuButton(g, lanLabel("Ajustes", "Options"), x, bottomY, smallWidth, bh, menuSelection == MENU_SETTINGS);
-        drawBedrockMenuButton(g, lanLabel("Salir", "Exit"), x + smallWidth + 7, bottomY, wide - smallWidth - 7, bh, menuSelection == MENU_EXIT);
-        int hangerSize = Math.min(42, Math.max(32, bh + 12));
-        drawHangerButton(g, w - hangerSize - 12, h - hangerSize - 12, hangerSize);
+        int halfWidth = (menuWidth - 6) / 2;
+        drawIndevMenuButtonAt(g, lanLabel("Un jugador", "Play"), menuX, playY, menuWidth, bh,
+                menuSelection == MENU_SINGLEPLAYER);
+        drawIndevMenuButtonAt(g, "LAN", menuX, secondY, menuWidth, bh, menuSelection == MENU_LAN);
+        drawIndevMenuButtonAt(g, lanLabel("Ajustes", "Options"), menuX, bottomY, halfWidth, bh,
+                menuSelection == MENU_SETTINGS);
+        drawIndevMenuButtonAt(g, lanLabel("Salir", "Exit"), menuX + halfWidth + 6, bottomY,
+                menuWidth - halfWidth - 6, bh, menuSelection == MENU_EXIT);
+        int hangerY = secondY + (bh - hangerSize) / 2;
+        drawHangerButton(g, hangerX, hangerY, hangerSize);
     }
 
-    private void drawBedrockMenuButton(Graphics g, String label, int x, int y, int width, int height, boolean selected) {
-        g.setColor(18,18,18); g.fillRect(x+2,y+2,width,height);
-        g.setColor(selected?205:190,selected?205:190,selected?205:190); g.fillRect(x,y,width,height);
-        g.setColor(255,255,255); g.drawRect(x,y,width-1,height-1);
-        g.setColor(45,45,45); g.drawRect(x+2,y+2,width-5,height-5);
-        g.setColor(55,55,55);
-        g.drawString(Language.text(label),x+width/2,y+(height-Font.getDefaultFont().getHeight())/2,Graphics.TOP|Graphics.HCENTER);
+    private void drawIndevMenuButtonAt(Graphics g, String label, int x, int y,
+            int width, int height, boolean selected) {
+        g.setColor(20, 20, 20);
+        g.fillRect(x + 2, y + 2, width, height);
+        g.setColor(selected ? 132 : 100, selected ? 132 : 100, selected ? 132 : 100);
+        g.fillRect(x, y, width, height);
+        g.setColor(selected ? 224 : 166, selected ? 224 : 166, selected ? 224 : 166);
+        g.fillRect(x + 1, y + 1, width - 2, 2);
+        g.setColor(selected ? 72 : 54, selected ? 72 : 54, selected ? 72 : 54);
+        g.fillRect(x + 1, y + height - 3, width - 2, 2);
+        g.setColor(selected ? 255 : 160, selected ? 226 : 160, selected ? 112 : 160);
+        g.drawRect(x, y, width - 1, height - 1);
+        g.setColor(245, 245, 245);
+        g.drawString(Language.text(label), x + width / 2, y + (height - Font.getDefaultFont().getHeight()) / 2,
+                Graphics.TOP | Graphics.HCENTER);
     }
 
     private void drawHangerButton(Graphics g, int x, int y, int size) {
-        g.setColor(18,18,18); g.fillRect(x+2,y+2,size,size);
-        g.setColor(190,190,190); g.fillRect(x,y,size,size);
-        g.setColor(255,255,255); g.drawRect(x,y,size-1,size-1);
-        g.setColor(45,45,45); g.drawRect(x+2,y+2,size-5,size-5);
-        int cx=x+size/2, top=y+size/4;
-        g.setColor(55,55,55);
-        g.drawArc(cx-4,top-5,8,8,180,180);
-        g.drawLine(cx,top+2,cx,y+size/2);
-        g.drawLine(cx,y+size/2,x+size/5,y+size-size/4);
-        g.drawLine(x+size/5,y+size-size/4,x+size-size/5,y+size-size/4);
-        g.drawLine(x+size-size/5,y+size-size/4,cx,y+size/2);
+        g.setColor(20, 20, 20); g.fillRect(x + 2, y + 2, size, size);
+        g.setColor(100, 100, 100); g.fillRect(x, y, size, size);
+        g.setColor(224, 224, 224); g.fillRect(x + 1, y + 1, size - 2, 2);
+        g.setColor(54, 54, 54); g.fillRect(x + 1, y + size - 3, size - 2, 2);
+        g.setColor(160, 160, 160); g.drawRect(x, y, size - 1, size - 1);
+        int cx = x + size / 2, top = y + size / 4;
+        g.setColor(25, 25, 25);
+        g.drawArc(cx - 5, top - 7, 10, 10, 180, 180);
+        g.drawLine(cx - 1, top + 1, cx + 1, top + 1);
+        g.drawLine(cx, top + 1, cx, y + size / 2);
+        g.drawLine(cx, y + size / 2, x + size / 5, y + size - size / 4);
+        g.drawLine(x + size / 5, y + size - size / 4, x + size - size / 5, y + size - size / 4);
+        g.drawLine(x + size - size / 5, y + size - size / 4, cx, y + size / 2);
+        g.setColor(225, 225, 225);
+        g.drawArc(cx - 4, top - 6, 8, 8, 180, 180);
+        g.drawLine(cx, top + 2, cx, y + size / 2 - 1);
+        g.drawLine(cx, y + size / 2 - 1, x + size / 5 + 1, y + size - size / 4 - 1);
+        g.drawLine(x + size / 5 + 1, y + size - size / 4 - 1,
+                x + size - size / 5 - 1, y + size - size / 4 - 1);
+        g.drawLine(x + size - size / 5 - 1, y + size - size / 4 - 1, cx, y + size / 2 - 1);
     }
 
     /** Hidden diagnostics screen: every block/item ID, its displayed name and loaded icon. */
