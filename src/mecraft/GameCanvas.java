@@ -5462,7 +5462,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             }
         } else if (state == WORLD_SELECT) {
             int rowHeight = w > h ? 25 : 30;
-            int visible = (h - 38 - 75) / rowHeight;
+            int visible = (h - 42 - 38) / rowHeight;
             if (visible < 1) visible = 1;
             if (visible > 7) visible = 7;
             int row = (y - 38) / rowHeight;
@@ -6575,7 +6575,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         g.drawString(Language.text("Seleccionar mundo"), w / 2, 12, Graphics.TOP | Graphics.HCENTER);
         int top = 38;
         int rowHeight = getWidth() > getHeight() ? 25 : 30;
-        int visible = (h - top - 75) / rowHeight;
+        int visible = (h - 42 - top) / rowHeight;
         if (visible < 1) visible = 1;
         if (visible > 7) visible = 7;
         int total = savedWorlds.length + 2;
@@ -6717,14 +6717,14 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         g.drawString(Language.text("Crear mundo"), w / 2, panelY + 7,
                 Graphics.TOP | Graphics.HCENTER);
 
+        String[] difficultyNames = new String[] { "Pacifico", "Facil", "Normal", "Dificil" };
         String[] labels = new String[] {
             "Nombre: " + trimText(newWorldName, landscape ? 13 : 17),
             "Modo: " + (newWorldMode == 0 ? "Supervivencia" : "Creativo"),
             "Tamaño: " + (newWorldSize == VoxelWorld.SIZE_OLD ? "Old 240x240" : "Infinite"),
             "Tipo: " + (newWorldType == VoxelWorld.TYPE_FLAT ? "Plano" :
                     (newWorldType == VoxelWorld.TYPE_ECONOMIC ? "Economic" : "Standard")),
-            "Dificultad: " + new String[] { "Pacifico", "Facil", "Normal", "Dificil" }[
-                    clamp(newWorldDifficulty, 0, 3)],
+            "Dificultad: " + difficultyNames[clamp(newWorldDifficulty, 0, 3)],
             "Semilla: " + trimText(newWorldSeed.length() == 0 ? "Aleatoria" : newWorldSeed,
                     landscape ? 13 : 17),
             "Crear mundo",
