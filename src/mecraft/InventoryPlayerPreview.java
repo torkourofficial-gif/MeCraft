@@ -23,9 +23,9 @@ final class InventoryPlayerPreview {
         player = new PlayerModel(skin);
         player.root.setTranslation(0.0f, -1.0f, 0.0f);
         world.addChild(player.root);
-        camera.setPerspective(transparentBackground ? 34.0f : 42.0f,
+        camera.setPerspective(transparentBackground ? 40.0f : 42.0f,
                 (float)width / (float)height, 0.1f, 16.0f);
-        camera.setTranslation(0.0f, 0.0f, transparentBackground ? 3.0f : 4.2f);
+        camera.setTranslation(0.0f, 0.0f, transparentBackground ? 3.8f : 4.2f);
         world.addChild(camera);
         world.setActiveCamera(camera);
         Background background = new Background();
