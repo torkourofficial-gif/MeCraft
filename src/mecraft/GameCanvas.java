@@ -68,9 +68,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     };
     private static final int MENU_SINGLEPLAYER = 0;
     private static final int MENU_LAN = 1;
-    private static final int MENU_CONTROLS = 2;
-    private static final int MENU_SETTINGS = 3;
-    private static final int MENU_EXIT = 4;
+    private static final int MENU_SETTINGS = 2;
+    private static final int MENU_EXIT = 3;
     private static final float PLAYER_WIDTH = 0.6f;
     private static final float PLAYER_HEIGHT = 1.8f;
     private static final float PLAYER_RADIUS = PLAYER_WIDTH * 0.5f;
@@ -92,7 +91,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         Block.LEAVES, Block.COAL, Block.IRON, Block.TORCH
     };
     private static final String[] PAUSE_ROWS = new String[] {
-        "Volver", "Guardar y menú", "Guardar y salir"
+        "Volver", "Ajustes", "Guardar y menú", "Guardar y salir"
     };
     private static final String SELECT_MARKER = ">  ";
     private static final String EMPTY_MARKER = "   ";
@@ -135,6 +134,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private int debugMenuSequence;
     private int debugItemScroll;
     private int settingsSelection;
+    private int settingsReturnState = MENU;
     private int debugPlayerSelection;
     private int debugPlayerSkin;
     private int debugPlayerPose;
@@ -358,6 +358,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private Image hurtTint;
     private Image pauseTint;
     private Image deathTint;
+    private Image dirtMenuTile;
 
     GameCanvas(MeCraft app) {
         this.app = app;
@@ -4078,7 +4079,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 openPlayerDebug();
             }
             else if (keyCode == KEY_NUM0 || keyCode == KEY_POUND) {
-                state = MENU;
+                state = settingsReturnState;
                 repaint();
             }
             return;
@@ -4348,11 +4349,9 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     private void moveSelection(int delta) {
         if (state == MENU) {
-            menuSelection = (menuSelection + delta + 5) % 5;
+            menuSelection = (menuSelection + delta + 4) % 4;
         } else if (state == PAUSED) {
-            pauseSelection += delta;
-            if (pauseSelection < 0) pauseSelection = 2;
-            if (pauseSelection > 2) pauseSelection = 0;
+            pauseSelection = (pauseSelection + delta + PAUSE_ROWS.length) % PAUSE_ROWS.length;
         }
     }
 
@@ -4745,17 +4744,20 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 state = LAN_MENU;
                 repaint();
             }
-            else if (menuSelection == MENU_CONTROLS) {
-                controlsReturnSettings = false;
-                controlsSelection = controlsScroll = 0;
-                state = CONTROLS;
+            else if (menuSelection == MENU_SETTINGS) {
+                settingsReturnState = MENU;
+                state = SETTINGS;
                 repaint();
             }
-            else if (menuSelection == MENU_SETTINGS) { state = SETTINGS; repaint(); }
             else if (menuSelection == MENU_EXIT) app.closeGame();
         } else if (state == PAUSED) {
             if (pauseSelection == 0) { state = PLAYING; }
             else if (pauseSelection == 1) {
+                settingsReturnState = PAUSED;
+                settingsSelection = 0;
+                state = SETTINGS;
+                repaint();
+            } else if (pauseSelection == 2) {
                 if (saveWorldAndPlayerData()) backToMainMenu();
             } else {
                 if (saveWorldAndPlayerData()) app.closeGame();
@@ -5444,10 +5446,10 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         if (state == MENU) {
             int bh = Font.getDefaultFont().getHeight() + 8;
             int step = bh + 5;
-            int first = h / 2 - (bh * 5 + 20) / 2 + 15;
-            if (y >= first - 3 && y < first + step * 5) {
+            int first = h / 2 - (bh * 4 + 15) / 2 + 15;
+            if (y >= first - 3 && y < first + step * 4) {
                 int row = (y - first) / step;
-                if (row >= 0 && row < 5) { menuSelection = row; activateSelection(); }
+                if (row >= 0 && row < 4) { menuSelection = row; activateSelection(); }
             }
         } else if (state == LAN_MENU) {
             int bh = Font.getDefaultFont().getHeight() + 8;
@@ -5461,13 +5463,11 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 }
             }
         } else if (state == WORLD_SELECT) {
-            int rowHeight = w > h ? 25 : 30;
-            int visible = (h - 42 - 38) / rowHeight;
-            if (visible < 1) visible = 1;
-            if (visible > 7) visible = 7;
-            int row = (y - 38) / rowHeight;
+            final int rowHeight = 34;
+            int visible = Math.max(1, Math.min(7, (h - 42 - 38 - 24) / rowHeight));
             int first = Math.max(0, Math.min(worldSelection - visible + 1,
                     savedWorlds.length + 2 - visible));
+            int row = (y - 38) / rowHeight;
             if (y >= 38 && y < 38 + visible * rowHeight && row >= 0 && row < visible) {
                 worldSelection = first + row;
                 if (worldSelection >= savedWorlds.length + 2) worldSelection = savedWorlds.length + 1;
@@ -5509,8 +5509,9 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 if (row >= 0 && row < 8) { createSelection = row; activateCreateSelection(); }
             }
         } else if (state == PAUSED) {
-            int row = (y - (h / 2 - 75 + 40) + 13) / 27;
-            if (row >= 0 && row < 3) { pauseSelection = row; activateSelection(); }
+            int panelY = (h - 174) / 2;
+            int row = (y - (panelY + 40) + 13) / 27;
+            if (row >= 0 && row < PAUSE_ROWS.length) { pauseSelection = row; activateSelection(); }
         } else if (state == SETTINGS) {
             int panelY = Math.max(5, (h - 278) / 2);
             int panelHeight = Math.min(h - panelY - 6, 278);
@@ -5525,7 +5526,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 else if (row == 1) changeSensitivity(1);
                 else if (row == 2) changeRenderDistance(1);
                 else if (row == 8) changeGameVolume(10);
-            } else if (y > h - 28) state = MENU;
+            } else if (y > h - 28) { state = settingsReturnState; repaint(); }
         } else if (state == WORLD_DELETE) {
             int buttonW = Math.min(76, (w - 44) / 2);
             int gap = 12;
@@ -5778,17 +5779,15 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         }
         int buttonHeight = Font.getDefaultFont().getHeight() + 8;
         int buttonStep = buttonHeight + 5;
-        int stackHeight = buttonHeight * 5 + 20;
+        int stackHeight = buttonHeight * 4 + 15;
         int firstY = h / 2 - stackHeight / 2 + 15;
         drawIndevMenuButton(g, lanLabel("Un jugador", "Singleplayer"), firstY, buttonHeight,
                 menuSelection == MENU_SINGLEPLAYER);
         drawIndevMenuButton(g, lanLabel("Multijugador LAN", "LAN Multiplayer"), firstY + buttonStep, buttonHeight,
                 menuSelection == MENU_LAN);
-        drawIndevMenuButton(g, lanLabel("Controles", "Controls"), firstY + buttonStep * 2, buttonHeight,
-                menuSelection == MENU_CONTROLS);
-        drawIndevMenuButton(g, lanLabel("Ajustes", "Settings"), firstY + buttonStep * 3, buttonHeight,
+        drawIndevMenuButton(g, lanLabel("Ajustes", "Settings"), firstY + buttonStep * 2, buttonHeight,
                 menuSelection == MENU_SETTINGS);
-        drawIndevMenuButton(g, lanLabel("Salir", "Exit"), firstY + buttonStep * 4, buttonHeight,
+        drawIndevMenuButton(g, lanLabel("Salir", "Exit"), firstY + buttonStep * 3, buttonHeight,
                 menuSelection == MENU_EXIT);
     }
 
@@ -6546,18 +6545,27 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private void drawDirtBackground(Graphics g) {
         int w = getWidth(), h = getHeight();
         if (terrainTexture == null || terrainTexture.getWidth() < 48 || terrainTexture.getHeight() < 16) {
-            g.setColor(108, 75, 47); g.fillRect(0, 0, w, h); return;
+            g.setColor(67, 47, 32); g.fillRect(0, 0, w, h); return;
         }
-        int tile = Block.atlasTile(Block.DIRT);
-        for (int y = 0; y < h; y += 16) {
-            int tileHeight = Math.min(16, h - y);
-            for (int x = 0; x < w; x += 16) {
-                int tileWidth = Math.min(16, w - x);
-                g.drawRegion(terrainTexture, (tile & 15) * 16, (tile >> 4) * 16,
-                        tileWidth, tileHeight, Sprite.TRANS_NONE, x, y,
-                        Graphics.TOP | Graphics.LEFT);
+        if (dirtMenuTile == null) {
+            int tile = Block.atlasTile(Block.DIRT);
+            int[] source = new int[16 * 16];
+            terrainTexture.getRGB(source, 0, 16, (tile & 15) * 16, (tile >> 4) * 16, 16, 16);
+            int[] enlarged = new int[32 * 32];
+            for (int y = 0; y < 32; y++) {
+                for (int x = 0; x < 32; x++) {
+                    int color = source[(y >> 1) * 16 + (x >> 1)];
+                    int red = ((color >> 16) & 255) * 3 / 5;
+                    int green = ((color >> 8) & 255) * 3 / 5;
+                    int blue = (color & 255) * 3 / 5;
+                    enlarged[y * 32 + x] = 0xFF000000 | (red << 16) | (green << 8) | blue;
+                }
             }
+            dirtMenuTile = Image.createRGBImage(enlarged, 32, 32, false);
         }
+        for (int y = 0; y < h; y += 32)
+            for (int x = 0; x < w; x += 32)
+                g.drawImage(dirtMenuTile, x, y, Graphics.TOP | Graphics.LEFT);
     }
 
     private void drawInsetPanel(Graphics g, int x, int y, int width, int height) {
@@ -6574,10 +6582,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         g.setColor(255, 255, 255);
         g.drawString(Language.text("Seleccionar mundo"), w / 2, 12, Graphics.TOP | Graphics.HCENTER);
         int top = 38;
-        int rowHeight = getWidth() > getHeight() ? 25 : 30;
-        int visible = (h - 42 - top) / rowHeight;
-        if (visible < 1) visible = 1;
-        if (visible > 7) visible = 7;
+        final int rowHeight = 34;
+        int visible = Math.max(1, Math.min(7, (h - 42 - top - 24) / rowHeight));
         int total = savedWorlds.length + 2;
         int first = worldSelection - visible + 1;
         if (first < 0) first = 0;
@@ -7168,7 +7174,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         int w = getWidth(), h = getHeight();
         drawTint(g, pauseTint);
         int panelWidth = Math.min(220, w - 20);
-        int panelHeight = 150;
+        int panelHeight = 174;
         int panelX = (w - panelWidth) / 2;
         int panelY = (h - panelHeight) / 2;
         drawInsetPanel(g, panelX, panelY, panelWidth, panelHeight);
@@ -7182,8 +7188,16 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         g.drawLine(panelX + 9, panelY + 34, panelX + panelWidth - 10, panelY + 34);
         g.setColor(174, 140, 99);
         g.drawLine(panelX + 9, panelY + 35, panelX + panelWidth - 10, panelY + 35);
-        for (int i = 0; i < PAUSE_ROWS.length; i++)
-            drawMenuItem(g, PAUSE_ROWS[i], panelY + 40 + i * 27, i == pauseSelection);
+        for (int i = 0; i < PAUSE_ROWS.length; i++) {
+            String label = PAUSE_ROWS[i];
+            if (language == Language.ENGLISH) {
+                if (i == 0) label = "Back";
+                else if (i == 1) label = "Settings";
+                else if (i == 2) label = "Save and title";
+                else label = "Save and quit";
+            }
+            drawMenuItem(g, label, panelY + 40 + i * 27, i == pauseSelection);
+        }
     }
 
     private void drawGameOver(Graphics g) {
