@@ -270,6 +270,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private Image skybox;
     private MenuPanorama menuPanorama;
     private int panoramaTick;
+    // UI uses 240x320 portrait / 320x240 landscape as its reference canvas.
+    private float uiScale = 1.0f;
     private Image guiTexture;
     private Image iconsTexture;
     private Image containerTexture;
@@ -2978,21 +2980,52 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
     private void moveFurnaceSelection(int delta){furnaceSelection=(furnaceSelection+delta+39)%39;if(furnaceSelection>=3)furnacePlayerSelection=furnaceSelection-3;repaint();}
     private void drawFurnace(Graphics g) {
-        int w=getWidth(),h=getHeight(),left=(w-176)/2,top=(h-166)/2;
-        if(furnaceTexture!=null&&furnaceTexture.getWidth()>=176&&furnaceTexture.getHeight()>=166)
-            g.drawRegion(furnaceTexture,0,0,176,166,Sprite.TRANS_NONE,left,top,Graphics.TOP|Graphics.LEFT);
-        else{g.setColor(198,198,198);g.fillRect(left,top,176,166);g.setColor(35,35,35);g.drawRect(left,top,175,165);}
-        g.setColor(35,35,35);g.drawString(Language.text("Horno"),left+60,top+6,Graphics.TOP|Graphics.LEFT);
-        g.drawString(Language.text("Inventario"),left+8,top+73,Graphics.TOP|Graphics.LEFT);
-        int[] sx={56,56,116},sy={17,53,35};
-        for(int i=0;i<3;i++){int x=left+sx[i],y=top+sy[i];if(furnaceSelection==i){g.setColor(255,255,160);g.drawRect(x-1,y-1,17,17);}
-            if(furnaceItems[i]>0&&furnaceCounts[i]>0){drawIcon(g,furnaceItems[i],x,y,false);if(furnaceCounts[i]>1)drawOutlinedCount(g,Integer.toString(furnaceCounts[i]),x+16,y+16,Graphics.RIGHT|Graphics.BOTTOM);}}
-        int progress=furnaceCookTicks*24/FURNACE_COOK_TICKS;
-        if(progress>0){g.setColor(230,150,40);g.fillRect(left+79,top+35,progress,5);}
-        for(int i=0;i<27;i++){int x=left+8+(i%9)*18,y=top+85+(i/9)*18;if(furnaceSelection==i+3){g.setColor(255,255,160);g.drawRect(x-1,y-1,17,17);}
-            int id=inventoryCellItem(i);if(id>0&&id<ItemCatalog.COUNT&&inventory[id]>0){drawIcon(g,id,x,y,false);if(inventory[id]>1)drawOutlinedCount(g,Integer.toString(inventory[id]),x+16,y+16,Graphics.RIGHT|Graphics.BOTTOM);}}
-        for(int i=0;i<9;i++){int x=left+8+i*18,y=top+143;if(furnaceSelection==i+30){g.setColor(255,255,160);g.drawRect(x-1,y-1,17,17);}
-            int id=hotbar[i];if(id>0&&id<ItemCatalog.COUNT&&inventory[id]>0){drawIcon(g,id,x,y,false);if(inventory[id]>1)drawOutlinedCount(g,Integer.toString(inventory[id]),x+16,y+16,Graphics.RIGHT|Graphics.BOTTOM);}}
+        int w = getWidth(), h = getHeight();
+        int panelW = ui(176), panelH = ui(166);
+        int pitch = ui(18), left = (w - panelW) / 2, top = (h - panelH) / 2;
+        if (uiScale == 1.0f && furnaceTexture != null &&
+                furnaceTexture.getWidth() >= 176 && furnaceTexture.getHeight() >= 166) {
+            g.drawRegion(furnaceTexture, 0, 0, 176, 166, Sprite.TRANS_NONE,
+                    left, top, Graphics.TOP | Graphics.LEFT);
+        } else {
+            g.setColor(198,198,198); g.fillRect(left,top,panelW,panelH);
+            g.setColor(35,35,35); g.drawRect(left,top,panelW-1,panelH-1);
+        }
+        g.setColor(35,35,35);
+        g.drawString(Language.text("Horno"),left+ui(60),top+ui(6),Graphics.TOP|Graphics.LEFT);
+        g.drawString(Language.text("Inventario"),left+ui(8),top+ui(73),Graphics.TOP|Graphics.LEFT);
+        int[] sx={56,56,116}, sy={17,53,35};
+        for(int i=0;i<3;i++){
+            int x=left+ui(sx[i]), y=top+ui(sy[i]);
+            if(furnaceSelection==i){g.setColor(255,255,160);g.drawRect(x-1,y-1,ui(17),ui(17));}
+            if(furnaceItems[i]>0&&furnaceCounts[i]>0){
+                drawIcon(g,furnaceItems[i],x,y,false);
+                if(furnaceCounts[i]>1)drawOutlinedCount(g,Integer.toString(furnaceCounts[i]),
+                        x+ui(16),y+ui(16),Graphics.RIGHT|Graphics.BOTTOM);
+            }
+        }
+        int progress=furnaceCookTicks*ui(24)/FURNACE_COOK_TICKS;
+        if(progress>0){g.setColor(230,150,40);g.fillRect(left+ui(79),top+ui(35),progress,ui(5));}
+        for(int i=0;i<27;i++){
+            int x=left+ui(8)+(i%9)*pitch, y=top+ui(85)+(i/9)*pitch;
+            if(furnaceSelection==i+3){g.setColor(255,255,160);g.drawRect(x-1,y-1,ui(17),ui(17));}
+            int id=inventoryCellItem(i);
+            if(id>0&&id<ItemCatalog.COUNT&&inventory[id]>0){
+                drawIcon(g,id,x,y,false);
+                if(inventory[id]>1)drawOutlinedCount(g,Integer.toString(inventory[id]),
+                        x+ui(16),y+ui(16),Graphics.RIGHT|Graphics.BOTTOM);
+            }
+        }
+        for(int i=0;i<9;i++){
+            int x=left+ui(8)+i*pitch,y=top+ui(143);
+            if(furnaceSelection==i+30){g.setColor(255,255,160);g.drawRect(x-1,y-1,ui(17),ui(17));}
+            int id=hotbar[i];
+            if(id>0&&id<ItemCatalog.COUNT&&inventory[id]>0){
+                drawIcon(g,id,x,y,false);
+                if(inventory[id]>1)drawOutlinedCount(g,Integer.toString(inventory[id]),
+                        x+ui(16),y+ui(16),Graphics.RIGHT|Graphics.BOTTOM);
+            }
+        }
     }
 
     private void openChest(int x, int y, int z) {
@@ -5076,9 +5109,22 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     protected synchronized void sizeChanged(int width, int height) {
+        if (width > 0 && height > 0) {
+            boolean landscape = width > height;
+            float scaleX = width / (float)(landscape ? 320 : 240);
+            float scaleY = height / (float)(landscape ? 240 : 320);
+            uiScale = Math.min(scaleX, scaleY);
+            if (uiScale < 1.0f) uiScale = 1.0f;
+            if (uiScale > 3.0f) uiScale = 3.0f;
+        }
         if (renderer != null) renderer.resize(width, height);
-        if (skinGallery != null) skinGallery.resize(width - 16, Math.max(1, height - 120));
+        if (skinGallery != null) skinGallery.resize(width - ui(16), Math.max(1, height - ui(120)));
         if (state == MENU && width > 0 && height > 0) loadTitle();
+    }
+
+    /** Convert reference-resolution UI dimensions to the current display scale. */
+    private int ui(int value) {
+        return Math.max(value == 0 ? 0 : 1, Math.round(value * uiScale));
     }
 
     protected synchronized void paint(Graphics g) {
@@ -5843,7 +5889,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private void drawIndevMenuButtonAt(Graphics g, String label, int x, int y,
             int width, int height, boolean selected) {
         g.setColor(20, 20, 20);
-        g.fillRect(x + 2, y + 2, width, height);
+        g.fillRect(x + ui(2), y + ui(2), width, height);
         g.setColor(selected ? 132 : 100, selected ? 132 : 100, selected ? 132 : 100);
         g.fillRect(x, y, width, height);
         g.setColor(selected ? 224 : 166, selected ? 224 : 166, selected ? 224 : 166);
@@ -6615,7 +6661,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     private void drawMenuItem(Graphics g, String label, int y, boolean selected) {
         int w = getWidth();
-        int x = 24, width = w - 48, height = Font.getDefaultFont().getHeight() + 7;
+        int x = ui(24), width = w - ui(48), height = Font.getDefaultFont().getHeight() + ui(7);
         g.setColor(35, 27, 20); g.fillRect(x + 2, y + 2, width, height);
         g.setColor(selected ? 198 : 122, selected ? 177 : 122, selected ? 116 : 122);
         g.fillRect(x, y, width, height);
@@ -6627,7 +6673,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         String shownLabel = Language.text(label);
         int textWidth = font.stringWidth(marker) + font.stringWidth(shownLabel);
         int textX = (w - textWidth) / 2;
-        g.drawString(marker, textX, y + 3, Graphics.TOP | Graphics.LEFT);
+        g.drawString(marker, textX, y + ui(3), Graphics.TOP | Graphics.LEFT);
         g.drawString(shownLabel, textX + font.stringWidth(marker), y + 3, Graphics.TOP | Graphics.LEFT);
     }
 
@@ -6667,12 +6713,12 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     private void drawWorldSelect(Graphics g) {
         int w = getWidth(), h = getHeight();
         drawDirtBackground(g);
-        drawInsetPanel(g, 8, 7, w - 16, h - 42);
+        drawInsetPanel(g, ui(8), ui(7), w - ui(16), h - ui(42));
         g.setColor(255, 255, 255);
-        g.drawString(Language.text("Seleccionar mundo"), w / 2, 12, Graphics.TOP | Graphics.HCENTER);
-        int top = 38;
-        final int rowHeight = 34;
-        int visible = Math.max(1, Math.min(7, (h - 42 - top - 24) / rowHeight));
+        g.drawString(Language.text("Seleccionar mundo"), w / 2, ui(12), Graphics.TOP | Graphics.HCENTER);
+        int top = ui(38);
+        final int rowHeight = ui(34);
+        int visible = Math.max(1, Math.min(7, (h - ui(42) - top - ui(24)) / rowHeight));
         int total = savedWorlds.length + 2;
         int first = worldSelection - visible + 1;
         if (first < 0) first = 0;
@@ -6685,19 +6731,19 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             int y = top + row * rowHeight;
             boolean selected = index == worldSelection;
             g.setColor(selected ? 101 : 67, selected ? 73 : 49, selected ? 48 : 34);
-            g.fillRect(15, y, w - 30, rowHeight - 2);
+            g.fillRect(ui(15), y, w - ui(30), rowHeight - ui(2));
             g.setColor(selected ? 224 : 145, selected ? 191 : 115, selected ? 132 : 83);
-            g.drawRect(15, y, w - 31, rowHeight - 3);
+            g.drawRect(ui(15), y, w - ui(31), rowHeight - ui(3));
             g.setColor(255, 244, 220);
             if (index < savedWorlds.length) {
                 VoxelWorld.SavedWorld entry = savedWorlds[index];
-                String name = trimText(entry.name, 21);
-                g.drawString(trimText(name, 17), 21, y + 2, Graphics.TOP | Graphics.LEFT);
+                String name = trimText(entry.name, uiScale > 1.5f ? 30 : 21);
+                g.drawString(trimText(name, uiScale > 1.5f ? 24 : 17), ui(21), y + ui(2), Graphics.TOP | Graphics.LEFT);
                 g.setColor(214, 196, 167);
                 String mode = Language.text(entry.mode == 1 ? "Creativo" : "Supervivencia");
                 String difficulty = worldDifficultyLabel(entry.difficulty);
-                g.drawString(mode + "  |  " + difficulty, 21, y + 15, Graphics.TOP | Graphics.LEFT);
-                drawWorldGear(g, w - 31, y + 5, index == worldSelection);
+                g.drawString(mode + "  |  " + difficulty, ui(21), y + ui(15), Graphics.TOP | Graphics.LEFT);
+                drawWorldGear(g, w - ui(31), y + ui(5), index == worldSelection);
             } else {
                 String label = index == savedWorlds.length ? "Crear mundo nuevo" : "Volver";
                 g.drawString((selected ? "> " : "  ") + Language.text(label), w / 2, y + 7,
@@ -6706,7 +6752,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         }
         g.setColor(255, 236, 196);
         g.drawString(worldUiText("5 abrir  6 ajustes  1 borrar", "5 open  6 settings  1 delete"),
-                w / 2, h - 31, Graphics.TOP | Graphics.HCENTER);
+                w / 2, h - ui(31), Graphics.TOP | Graphics.HCENTER);
     }
 
     private String worldDifficultyLabel(int difficulty) {
@@ -7028,76 +7074,43 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     private void drawCrafting(Graphics g, boolean workbench) {
-        int w = getWidth(), h = getHeight();
-        final int panelW = 176, panelH = 222;
-        int left = (w - panelW) / 2;
-        int top = (h - panelH) / 2;
-        int count = Crafting.count(workbench);
-        int selected = clamp(recipeSelection, 0, count - 1);
-        boolean available = recipeAvailable(selected, workbench);
-
-        if (containerTexture != null && containerTexture.getWidth() >= panelW &&
-            containerTexture.getHeight() >= panelH) {
-            g.drawRegion(containerTexture, 0, 0, panelW, panelH, Sprite.TRANS_NONE,
-                    left, top, Graphics.TOP | Graphics.LEFT);
-        } else {
-            g.setColor(198, 198, 198); g.fillRect(left, top, panelW, panelH);
-            g.setColor(40, 40, 40); g.drawRect(left, top, panelW - 1, panelH - 1);
+        int w=getWidth(), h=getHeight();
+        int panelW=ui(176), panelH=ui(222), pitch=ui(18);
+        int left=(w-panelW)/2, top=(h-panelH)/2;
+        int count=Crafting.count(workbench), selected=clamp(recipeSelection,0,count-1);
+        boolean available=recipeAvailable(selected,workbench);
+        if(uiScale==1.0f && containerTexture!=null &&
+                containerTexture.getWidth()>=176 && containerTexture.getHeight()>=222)
+            g.drawRegion(containerTexture,0,0,176,222,Sprite.TRANS_NONE,left,top,Graphics.TOP|Graphics.LEFT);
+        else {g.setColor(198,198,198);g.fillRect(left,top,panelW,panelH);g.setColor(40,40,40);g.drawRect(left,top,panelW-1,panelH-1);}
+        int first=recipeScroll;
+        if(first>count-6)first=count>6?count-6:0;
+        g.setClip(left+ui(3),top+ui(1),panelW-ui(6),ui(15));
+        g.setColor(35,35,35);
+        g.drawString(Language.text(workbench?"Recetas de la mesa":"Crafteo 2x2"),left+panelW/2,top+ui(1),Graphics.TOP|Graphics.HCENTER);
+        g.drawString((inventoryPage+1)+"/"+inventoryPageCount(),left+panelW-ui(7),top+ui(1),Graphics.TOP|Graphics.RIGHT);
+        g.setClip(0,0,w,h);
+        for(int row=0;row<6;row++){
+            int recipe=first+row;if(recipe>=count)break;
+            int y=top+ui(17)+row*pitch;
+            boolean rowAvailable=recipeAvailable(recipe,workbench);
+            if(recipe==selected){g.setColor(104,104,104);g.fillRect(left+ui(4),y,panelW-ui(8),ui(18));}
+            int output=Crafting.OUTPUT[recipe];drawIcon(g,output,left+ui(6),y+ui(1),!rowAvailable);
+            g.setColor(rowAvailable?(recipe==selected?255:35):115,rowAvailable?(recipe==selected?230:35):115,rowAvailable?(recipe==selected?100:35):115);
+            g.drawString(Language.text(Crafting.NAME[recipe]),left+ui(26),y+ui(2),Graphics.TOP|Graphics.LEFT);
+            g.drawString("x"+Crafting.OUTPUT_COUNT[recipe],left+panelW-ui(7),y+ui(2),Graphics.TOP|Graphics.RIGHT);
         }
-
-        // The reference container is 9 columns by 6 rows. Use those rows as a
-        // compact recipe list; unavailable entries remain visible in gray.
-        int first = recipeScroll;
-        if (first > count - 6) first = count > 6 ? count - 6 : 0;
-        g.setClip(left + 3, top + 1, panelW - 6, 15);
-        g.setColor(35, 35, 35);
-        g.drawString(Language.text(workbench ? "Recetas de la mesa" : "Crafteo 2x2"),
-                left + panelW / 2, top + 1, Graphics.TOP | Graphics.HCENTER);
-        g.drawString((inventoryPage + 1) + "/" + inventoryPageCount(),
-                left + panelW - 7, top + 1, Graphics.TOP | Graphics.RIGHT);
-        g.setClip(0, 0, w, h);
-        for (int row = 0; row < 6; row++) {
-            int recipe = first + row;
-            if (recipe >= count) break;
-            int y = top + 17 + row * 18;
-            boolean rowAvailable = recipeAvailable(recipe, workbench);
-            if (recipe == selected) {
-                g.setColor(104, 104, 104);
-                g.fillRect(left + 4, y, panelW - 8, 18);
-            }
-            int output = Crafting.OUTPUT[recipe];
-            drawIcon(g, output, left + 6, y + 1, !rowAvailable);
-            g.setColor(rowAvailable ? (recipe == selected ? 255 : 35) : 115,
-                       rowAvailable ? (recipe == selected ? 230 : 35) : 115,
-                       rowAvailable ? (recipe == selected ? 100 : 35) : 115);
-            g.drawString(Language.text(Crafting.NAME[recipe]), left + 26, y + 2, Graphics.TOP | Graphics.LEFT);
-            String amount = "x" + Crafting.OUTPUT_COUNT[recipe];
-            g.drawString(amount, left + panelW - 7, y + 2, Graphics.TOP | Graphics.RIGHT);
+        for(int slot=0;slot<27;slot++){
+            int sx=left+ui(5)+(slot%9)*pitch,sy=top+ui(139)+(slot/9)*pitch;
+            int itemId=inventoryCellItem(slot);if(itemId>=0&&itemId<ItemCatalog.COUNT)drawInventoryCell(g,itemId,sx,sy);
         }
-
-        // Player inventory: 27 item slots and the nine hotbar slots below it.
-        for (int slot = 0; slot < 27; slot++) {
-            int sx = left + 5 + (slot % 9) * 18;
-            int sy = top + 139 + (slot / 9) * 18;
-            int itemId = inventoryCellItem(slot);
-            if (itemId < 0 || itemId >= ItemCatalog.COUNT) continue;
-            drawInventoryCell(g, itemId, sx, sy);
+        for(int slot=0;slot<hotbar.length;slot++){
+            int sx=left+ui(5)+slot*pitch,sy=top+ui(199);
+            drawInventoryCell(g,hotbar[slot],sx,sy);
+            if(hotbar[slot]>0&&inventory[hotbar[slot]]>0&&!ItemCatalog.isTool(hotbar[slot]))
+                drawOutlinedCount(g,Integer.toString(inventory[hotbar[slot]]),sx+ui(16),sy+ui(16),Graphics.RIGHT|Graphics.BOTTOM);
         }
-        for (int slot = 0; slot < hotbar.length; slot++) {
-            int sx = left + 5 + slot * 18;
-            int sy = top + 199;
-            drawInventoryCell(g, hotbar[slot], sx, sy);
-            if (hotbar[slot] > 0 && inventory[hotbar[slot]] > 0 && !ItemCatalog.isTool(hotbar[slot])) {
-                drawOutlinedCount(g, Integer.toString(inventory[hotbar[slot]]), sx + 16, sy + 16,
-                        Graphics.RIGHT | Graphics.BOTTOM);
-            }
-        }
-
-        if (!available) {
-            g.setColor(90, 90, 90);
-            g.drawString(Language.text("No disponible"),
-                    w / 2, top + panelH + 2, Graphics.TOP | Graphics.HCENTER);
-        }
+        if(!available){g.setColor(90,90,90);g.drawString(Language.text("No disponible"),w/2,top+panelH+ui(2),Graphics.TOP|Graphics.HCENTER);}
     }
 
     private boolean recipeAvailable(int recipe, boolean workbench) {
@@ -7118,54 +7131,28 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     private void drawCreativeInventory(Graphics g) {
-        int w = getWidth(), h = getHeight();
-        final int panelW = 176, panelH = 222, pageSize = 54;
-        int left = (w - panelW) / 2;
-        int top = (h - panelH) / 2;
-        if (containerTexture != null && containerTexture.getWidth() >= panelW &&
-            containerTexture.getHeight() >= panelH) {
-            g.drawRegion(containerTexture, 0, 0, panelW, panelH, Sprite.TRANS_NONE,
-                    left, top, Graphics.TOP | Graphics.LEFT);
-        } else {
-            g.setColor(198, 198, 198); g.fillRect(left, top, panelW, panelH);
-            g.setColor(40, 40, 40); g.drawRect(left, top, panelW - 1, panelH - 1);
+        int w=getWidth(),h=getHeight(),panelW=ui(176),panelH=ui(222),pitch=ui(18);
+        int left=(w-panelW)/2,top=(h-panelH)/2,pageSize=54;
+        if(uiScale==1.0f&&containerTexture!=null&&containerTexture.getWidth()>=176&&containerTexture.getHeight()>=222)
+            g.drawRegion(containerTexture,0,0,176,222,Sprite.TRANS_NONE,left,top,Graphics.TOP|Graphics.LEFT);
+        else{g.setColor(198,198,198);g.fillRect(left,top,panelW,panelH);g.setColor(40,40,40);g.drawRect(left,top,panelW-1,panelH-1);}
+        int first=creativeSelection/pageSize*pageSize,pageCount=(creativeItemCount()+pageSize-1)/pageSize;
+        g.setColor(35,35,35);g.drawString(Language.text("Inventario creativo"),w/2,top+ui(3),Graphics.TOP|Graphics.HCENTER);
+        for(int cell=0;cell<pageSize;cell++){
+            int paletteIndex=first+cell;if(paletteIndex>=creativeItemCount())break;
+            int block=creativeItemAt(paletteIndex),x=left+ui(7)+(cell%9)*pitch,y=top+ui(23)+(cell/9)*pitch;
+            if(paletteIndex==creativeSelection){g.setColor(255,255,255);g.fillRect(x-1,y-1,pitch,pitch);g.setColor(90,90,90);g.fillRect(x,y,pitch-ui(2),pitch-ui(2));}
+            drawIcon(g,block,x,y,false);
         }
-        int first = creativeSelection / pageSize * pageSize;
-        int pageCount = (creativeItemCount() + pageSize - 1) / pageSize;
-        g.setColor(35, 35, 35);
-        g.drawString(Language.text("Inventario creativo"), w / 2, top + 3, Graphics.TOP | Graphics.HCENTER);
-        for (int cell = 0; cell < pageSize; cell++) {
-            int paletteIndex = first + cell;
-            if (paletteIndex >= creativeItemCount()) break;
-            int block = creativeItemAt(paletteIndex);
-            int x = left + 7 + (cell % 9) * 18;
-            int y = top + 23 + (cell / 9) * 18;
-            if (paletteIndex == creativeSelection) {
-                g.setColor(255, 255, 255);
-                g.fillRect(x - 1, y - 1, 18, 18);
-                g.setColor(90, 90, 90);
-                g.fillRect(x, y, 16, 16);
-            }
-            drawIcon(g, block, x, y, false);
-        }
-        for (int slot = 0; slot < hotbar.length; slot++) {
-            int x = left + 7 + slot * 18;
-            int y = top + 199;
-            drawInventoryCell(g, hotbar[slot], x, y);
-        }
-        int selectedBlock = creativeItemAt(creativeSelection);
-        g.setColor(35, 35, 35);
-        if (ItemCatalog.isSpawnEgg(selectedBlock)) {
-            g.drawString(Language.text("Huevo de spawn"), w / 2, top + 132, Graphics.TOP | Graphics.HCENTER);
-            g.drawString(Language.text(ItemCatalog.spawnEggMobName(selectedBlock)), w / 2, top + 146,
-                    Graphics.TOP | Graphics.HCENTER);
-            g.drawString((creativeSelection / pageSize + 1) + "/" + pageCount,
-                    left + panelW - 7, top + 132, Graphics.TOP | Graphics.RIGHT);
-        } else {
-            String name = Language.text(ItemCatalog.name(selectedBlock));
-            if (name.length() > 16) name = name.substring(0, 16);
-            g.drawString(name + "  " + (creativeSelection / pageSize + 1) + "/" + pageCount,
-                    w / 2, top + 137, Graphics.TOP | Graphics.HCENTER);
+        for(int slot=0;slot<hotbar.length;slot++)drawInventoryCell(g,hotbar[slot],left+ui(7)+slot*pitch,top+ui(199));
+        int selectedBlock=creativeItemAt(creativeSelection);g.setColor(35,35,35);
+        if(ItemCatalog.isSpawnEgg(selectedBlock)){
+            g.drawString(Language.text("Huevo de spawn"),w/2,top+ui(132),Graphics.TOP|Graphics.HCENTER);
+            g.drawString(Language.text(ItemCatalog.spawnEggMobName(selectedBlock)),w/2,top+ui(146),Graphics.TOP|Graphics.HCENTER);
+            g.drawString((creativeSelection/pageSize+1)+"/"+pageCount,left+panelW-ui(7),top+ui(132),Graphics.TOP|Graphics.RIGHT);
+        }else{
+            String name=Language.text(ItemCatalog.name(selectedBlock));if(name.length()>16)name=name.substring(0,16);
+            g.drawString(name+"  "+(creativeSelection/pageSize+1)+"/"+pageCount,w/2,top+ui(137),Graphics.TOP|Graphics.HCENTER);
         }
     }
 
@@ -7260,32 +7247,18 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     private void drawPause(Graphics g) {
-        int w = getWidth(), h = getHeight();
-        drawTint(g, pauseTint);
-        int panelWidth = Math.min(220, w - 20);
-        int panelHeight = 174;
-        int panelX = (w - panelWidth) / 2;
-        int panelY = (h - panelHeight) / 2;
-        drawInsetPanel(g, panelX, panelY, panelWidth, panelHeight);
-        Font oldFont = g.getFont();
-        g.setFont(Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_LARGE));
-        g.setColor(255, 244, 210);
-        g.drawString(Language.text("Menú del juego"), w / 2, panelY + 9,
-                Graphics.HCENTER | Graphics.TOP);
-        g.setFont(oldFont);
-        g.setColor(52, 37, 26);
-        g.drawLine(panelX + 9, panelY + 34, panelX + panelWidth - 10, panelY + 34);
-        g.setColor(174, 140, 99);
-        g.drawLine(panelX + 9, panelY + 35, panelX + panelWidth - 10, panelY + 35);
-        for (int i = 0; i < PAUSE_ROWS.length; i++) {
-            String label = PAUSE_ROWS[i];
-            if (language == Language.ENGLISH) {
-                if (i == 0) label = "Back";
-                else if (i == 1) label = "Settings";
-                else if (i == 2) label = "Save and title";
-                else label = "Save and quit";
-            }
-            drawMenuItem(g, label, panelY + 40 + i * 27, i == pauseSelection);
+        int w=getWidth(),h=getHeight();drawTint(g,pauseTint);
+        int panelWidth=Math.min(ui(220),w-ui(20)),panelHeight=ui(174);
+        int panelX=(w-panelWidth)/2,panelY=(h-panelHeight)/2;
+        drawInsetPanel(g,panelX,panelY,panelWidth,panelHeight);
+        Font oldFont=g.getFont();g.setFont(Font.getFont(Font.FACE_SYSTEM,Font.STYLE_BOLD,Font.SIZE_LARGE));
+        g.setColor(255,244,210);g.drawString(Language.text("Menú del juego"),w/2,panelY+ui(9),Graphics.HCENTER|Graphics.TOP);
+        g.setFont(oldFont);g.setColor(52,37,26);g.drawLine(panelX+ui(9),panelY+ui(34),panelX+panelWidth-ui(10),panelY+ui(34));
+        g.setColor(174,140,99);g.drawLine(panelX+ui(9),panelY+ui(35),panelX+panelWidth-ui(10),panelY+ui(35));
+        for(int i=0;i<PAUSE_ROWS.length;i++){
+            String label=PAUSE_ROWS[i];
+            if(language==Language.ENGLISH){if(i==0)label="Back";else if(i==1)label="Settings";else if(i==2)label="Save and title";else label="Save and quit";}
+            drawMenuItem(g,label,panelY+ui(40)+i*ui(27),i==pauseSelection);
         }
     }
 
