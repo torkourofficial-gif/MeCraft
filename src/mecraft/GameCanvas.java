@@ -5542,10 +5542,10 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         else if (state == GAME_OVER) keyPressed(KEY_NUM5);
         else if (state == SURVIVAL_INVENTORY) {
             int left = (w - ui(176)) / 2, top = (h - ui(166)) / 2;
-            if (x >= left + 7 && x < left + ui(169) && y >= top + 83 && y < top + ui(160)) {
+            if (x >= left + ui(7) && x < left + ui(169) && y >= top + ui(83) && y < top + ui(160)) {
                 int col = (x - (left + ui(7))) / ui(18);
                 if (col < 0) col = 0; if (col > 8) col = 8;
-                int row = y < top + 137 ? (y - (top + ui(83))) / ui(18) : 3;
+                int row = y < top + ui(137) ? (y - (top + ui(83))) / ui(18) : 3;
                 if (row < 0) row = 0; if (row > 3) row = 3;
                 playerInventorySelection = row * 9 + col;
                 clickPlayerInventorySlot();
@@ -5569,11 +5569,11 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             int left=(w-ui(176))/2,top=(h-ui(166))/2;int[] sx={56,56,116},sy={17,53,35};boolean hit=false;
             for(int i=0;i<3;i++)if(x>=left+ui(sx[i])&&x<left+ui(sx[i])+ui(18)&&y>=top+ui(sy[i])&&y<top+ui(sy[i])+ui(18)){furnaceSelection=i;hit=true;break;}
             if(!hit&&x>=left+ui(8)&&x<left+ui(170)&&y>=top+ui(85)&&y<top+ui(162)){int col=(x-left-ui(8))/ui(18);if(col<0)col=0;if(col>8)col=8;
-                if(y<top+139){int row=(y-top-ui(85))/ui(18);if(row<0)row=0;if(row>2)row=2;furnaceSelection=3+row*9+col;furnacePlayerSelection=row*9+col;}
+                if(y<top+ui(139)){int row=(y-top-ui(85))/ui(18);if(row<0)row=0;if(row>2)row=2;furnaceSelection=3+row*9+col;furnacePlayerSelection=row*9+col;}
                 else{furnaceSelection=30+col;furnacePlayerSelection=27+col;}}
             if(hit){if(furnaceSelection==2||furnaceCounts[furnaceSelection]>0)transferFurnaceSlot();}
-            else if(x>=left+8&&x<left+170&&y>=top+85&&y<top+162)transferFurnaceSlot();
-            else if(y>top+166||x<left||x>left+176)closeCrafting();repaint();
+            else if(x>=left+ui(8)&&x<left+ui(170)&&y>=top+ui(85)&&y<top+ui(162))transferFurnaceSlot();
+            else if(y>top+ui(166)||x<left||x>left+ui(176))closeCrafting();repaint();
         } else if (state == CHEST_INVENTORY) {
             int left = (w - ui(176)) / 2, top = (h - ui(166)) / 2;
             if (x >= left + ui(7) && x < left + ui(8 + 9 * 18) &&
