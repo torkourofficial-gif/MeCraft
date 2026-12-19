@@ -4348,7 +4348,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     private void moveSelection(int delta) {
         if (state == MENU) {
-            menuSelection = (menuSelection + delta + 4) % 4;
+            menuSelection = (menuSelection + delta + 5) % 5;
         } else if (state == PAUSED) {
             pauseSelection = (pauseSelection + delta + PAUSE_ROWS.length) % PAUSE_ROWS.length;
         }
@@ -4731,7 +4731,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     private void activateSelection() {
         if (state == MENU) {
-            if (menuSelection == MENU_SINGLEPLAYER) {
+            if (menuSelection == 4) { skinReturnState = MENU; openSkinSelect(); }
+            else if (menuSelection == MENU_SINGLEPLAYER) {
                 refreshWorldList();
                 worldSelection = 0;
                 state = WORLD_SELECT;
@@ -5443,13 +5444,13 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             return;
         }
         if (state == MENU) {
-            int bh=Font.getDefaultFont().getHeight()+8, hangerSize=Math.min(44,Math.max(36,bh+14));
+            int bh=Font.getDefaultFont().getHeight()+8, hangerSize=Math.min(36,Math.max(30,bh+4));
             int menuWidth=Math.min(330,Math.max(80,Math.min(w-hangerSize-32,(w*38)/100)));
-            int menuX=(w-menuWidth)/2, hangerX=menuX+menuWidth+6;
+            int menuX=(w-menuWidth)/2, hangerX=menuX+menuWidth+12;
             int playY=Math.max(Math.max(8,h/12)+(title!=null?title.getHeight():30)+24,h/2-bh-38);
             int secondY=playY+bh+5, bottomY=secondY+bh+5, halfWidth=(menuWidth-6)/2;
             int hangerY=secondY+(bh-hangerSize)/2;
-            if(x>=hangerX&&x<hangerX+hangerSize&&y>=hangerY&&y<hangerY+hangerSize){skinReturnState=MENU;openSkinSelect();}
+            if(x>=hangerX-3&&x<hangerX+hangerSize+3&&y>=hangerY-3&&y<hangerY+hangerSize+3){menuSelection=4;skinReturnState=MENU;openSkinSelect();}
             else if(x>=menuX&&x<menuX+menuWidth&&y>=playY&&y<playY+bh){menuSelection=MENU_SINGLEPLAYER;activateSelection();}
             else if(x>=menuX&&x<menuX+menuWidth&&y>=secondY&&y<secondY+bh){menuSelection=MENU_LAN;activateSelection();}
             else if(y>=bottomY&&y<bottomY+bh&&x>=menuX&&x<menuX+menuWidth){
@@ -5779,13 +5780,13 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                     - Math.max(8, logoHeight / 6), w);
         }
         int bh = Font.getDefaultFont().getHeight() + 8;
-        int hangerSize = Math.min(44, Math.max(36, bh + 14));
+        int hangerSize = Math.min(36, Math.max(30, bh + 4));
         int sideGap = 8;
         // Keep the button column compact even on wide landscape screens.
         int menuWidth = Math.min(330, Math.max(80, Math.min(w - hangerSize - 32, (w * 38) / 100)));
         // Center the button column itself; place the skin button snugly beside it.
         int menuX = (w - menuWidth) / 2;
-        int hangerX = menuX + menuWidth + 6;
+        int hangerX = menuX + menuWidth + 12;
         int playY = Math.max(logoY + (title != null ? title.getHeight() : 30) + 24, h / 2 - bh - 38);
         int secondY = playY + bh + 5;
         int bottomY = secondY + bh + 5;
@@ -5798,7 +5799,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         drawIndevMenuButtonAt(g, lanLabel("Salir", "Exit"), menuX + halfWidth + 6, bottomY,
                 menuWidth - halfWidth - 6, bh, menuSelection == MENU_EXIT);
         int hangerY = secondY + (bh - hangerSize) / 2;
-        drawHangerButton(g, hangerX, hangerY, hangerSize);
+        drawHangerButton(g, hangerX, hangerY, hangerSize, menuSelection == 4);
     }
 
     private void drawIndevMenuButtonAt(Graphics g, String label, int x, int y,
@@ -5818,27 +5819,33 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 Graphics.TOP | Graphics.HCENTER);
     }
 
-    private void drawHangerButton(Graphics g, int x, int y, int size) {
+    private void drawHangerButton(Graphics g, int x, int y, int size, boolean selected) {
         g.setColor(20, 20, 20); g.fillRect(x + 2, y + 2, size, size);
         g.setColor(100, 100, 100); g.fillRect(x, y, size, size);
         g.setColor(224, 224, 224); g.fillRect(x + 1, y + 1, size - 2, 2);
         g.setColor(54, 54, 54); g.fillRect(x + 1, y + size - 3, size - 2, 2);
-        g.setColor(160, 160, 160); g.drawRect(x, y, size - 1, size - 1);
-        int cx = x + size / 2, top = y + size / 4;
+        g.setColor(selected ? 255 : 160, selected ? 226 : 160, selected ? 112 : 160);
+        g.drawRect(x, y, size - 1, size - 1);
+        int cx = x + size / 2, top = y + size / 5;
+        int left = x + size / 5, right = x + size - size / 5;
         g.setColor(25, 25, 25);
-        g.drawArc(cx - 5, top - 7, 10, 10, 180, 180);
-        g.drawLine(cx - 1, top + 1, cx + 1, top + 1);
-        g.drawLine(cx, top + 1, cx, y + size / 2);
-        g.drawLine(cx, y + size / 2, x + size / 5, y + size - size / 4);
-        g.drawLine(x + size / 5, y + size - size / 4, x + size - size / 5, y + size - size / 4);
-        g.drawLine(x + size - size / 5, y + size - size / 4, cx, y + size / 2);
+        // Hook curls over the top and opens downward, like a real clothes hanger.
+        g.drawLine(cx, top + 9, cx, top + 5);
+        g.drawLine(cx, top + 5, cx - 2, top + 3);
+        g.drawLine(cx - 2, top + 3, cx - 2, top);
+        g.drawLine(cx - 2, top, cx, top - 2);
+        g.drawLine(cx, top - 2, cx + 4, top - 2);
+        g.drawLine(cx + 4, top - 2, cx + 5, top);
+        g.drawLine(cx + 5, top, cx + 4, top + 2);
+        g.drawLine(cx, top + 9, cx, y + size / 2);
+        g.drawLine(cx, y + size / 2, left, y + size - size / 4);
+        g.drawLine(left, y + size - size / 4, right, y + size - size / 4);
+        g.drawLine(right, y + size - size / 4, cx, y + size / 2);
         g.setColor(225, 225, 225);
-        g.drawArc(cx - 4, top - 6, 8, 8, 180, 180);
-        g.drawLine(cx, top + 2, cx, y + size / 2 - 1);
-        g.drawLine(cx, y + size / 2 - 1, x + size / 5 + 1, y + size - size / 4 - 1);
-        g.drawLine(x + size / 5 + 1, y + size - size / 4 - 1,
-                x + size - size / 5 - 1, y + size - size / 4 - 1);
-        g.drawLine(x + size - size / 5 - 1, y + size - size / 4 - 1, cx, y + size / 2 - 1);
+        g.drawLine(cx + 1, top + 9, cx + 1, y + size / 2 - 1);
+        g.drawLine(cx + 1, y + size / 2 - 1, left + 1, y + size - size / 4 - 1);
+        g.drawLine(left + 1, y + size - size / 4 - 1, right - 1, y + size - size / 4 - 1);
+        g.drawLine(right - 1, y + size - size / 4 - 1, cx + 1, y + size / 2 - 1);
     }
 
     /** Hidden diagnostics screen: every block/item ID, its displayed name and loaded icon. */
