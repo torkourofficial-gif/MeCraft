@@ -5816,20 +5816,20 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 menuSelection == MENU_SETTINGS);
         drawIndevMenuButtonAt(g, lanLabel("Salir", "Exit"), menuX + halfWidth + 6, bottomY,
                 menuWidth - halfWidth - 6, bh, menuSelection == MENU_EXIT);
-        // Put the hanger lower so a larger, front-facing player preview fits above it.
-        int hangerY = bottomY + (bh - hangerSize) / 2;
+        // Leave a clear gap between the player preview and the hanger.
+        int hangerY = bottomY + (bh - hangerSize) / 2 + 14;
         try {
             if (menuPlayerPreview == null || menuPreviewSkin != selectedPlayerSkin) {
                 menuPlayerPreview = new InventoryPlayerPreview(
-                        GameAssets.playerSkin(selectedPlayerSkin), 56, 76, true, 0.0f);
+                        GameAssets.playerSkin(selectedPlayerSkin), 60, 88, true, 0.0f);
                 menuPreviewSkin = selectedPlayerSkin;
             }
             Graphics3D graphics3D = Graphics3D.getInstance();
             graphics3D.bindTarget(g);
             try {
-                int previewWidth = 52, previewHeight = 70;
+                int previewWidth = 56, previewHeight = 82;
                 graphics3D.setViewport(hangerX + (hangerSize - previewWidth) / 2,
-                        hangerY - previewHeight - 3, previewWidth, previewHeight);
+                        hangerY - previewHeight - 8, previewWidth, previewHeight);
                 menuPlayerPreview.render(graphics3D);
             } finally {
                 graphics3D.releaseTarget();
