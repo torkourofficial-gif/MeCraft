@@ -6762,12 +6762,18 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         g.setColor(selected ? 228 : 150, selected ? 210 : 150, selected ? 148 : 150);
         g.drawRect(x, y, width - 1, height - 1);
         g.setColor(selected ? 255 : 224, selected ? 244 : 224, selected ? 180 : 224);
-        String shown = Language.text((selected ? SELECT_MARKER : EMPTY_MARKER) + label);
+        String marker = selected ? SELECT_MARKER : EMPTY_MARKER;
+        String shown = Language.text(label);
         Font font = g.getFont();
-        while (shown.length() > 4 && font.stringWidth(shown) > width - 10)
-            shown = shown.substring(0, shown.length() - 2) + "...";
-        g.drawString(shown, x + width / 2, y + (height - font.getHeight()) / 2,
-                Graphics.TOP | Graphics.HCENTER);
+        int available = width - font.stringWidth(marker) - 10;
+        while (shown.length() > 3 && font.stringWidth(shown) > available)
+            shown = shown.substring(0, shown.length() - 3) + "...";
+        int textWidth = font.stringWidth(marker) + font.stringWidth(shown);
+        int textX = x + (width - textWidth) / 2;
+        g.drawString(marker, textX, y + (height - font.getHeight()) / 2,
+                Graphics.TOP | Graphics.LEFT);
+        g.drawString(shown, textX + font.stringWidth(marker),
+                y + (height - font.getHeight()) / 2, Graphics.TOP | Graphics.LEFT);
     }
 
     private String trimText(String text, int maxChars) {
