@@ -260,7 +260,8 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         "Spiders everywhere!",
         "Jeb has amazing hair!",
         "Pixels!",
-        "Explore the far lands!"
+        "Explore the far lands!",
+        "Claude make MC J2ME, no mistakes!"
     };
     private String menuSplashText;
     private Image title;
