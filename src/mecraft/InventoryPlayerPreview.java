@@ -14,22 +14,30 @@ final class InventoryPlayerPreview {
     private final PlayerModel player;
 
     InventoryPlayerPreview(Image skin, int width, int height) {
+        this(skin, width, height, false, -22.0f);
+    }
+
+    /** Menu preview variant: transparent background and a straight-on view. */
+    InventoryPlayerPreview(Image skin, int width, int height,
+            boolean transparentBackground, float yaw) {
         player = new PlayerModel(skin);
         player.root.setTranslation(0.0f, -1.0f, 0.0f);
         world.addChild(player.root);
-        camera.setPerspective(42.0f, (float)width / (float)height, 0.1f, 16.0f);
-        camera.setTranslation(0.0f, 0.0f, 4.2f);
+        camera.setPerspective(transparentBackground ? 34.0f : 42.0f,
+                (float)width / (float)height, 0.1f, 16.0f);
+        camera.setTranslation(0.0f, 0.0f, transparentBackground ? 3.0f : 4.2f);
         world.addChild(camera);
         world.setActiveCamera(camera);
         Background background = new Background();
-        background.setColor(0xFF000000);
+        background.setColor(transparentBackground ? 0x00000000 : 0xFF000000);
+        background.setColorClearEnable(!transparentBackground);
         background.setDepthClearEnable(true);
         world.setBackground(background);
         Light light = new Light();
         light.setMode(Light.AMBIENT);
         light.setIntensity(1.0f);
         world.addChild(light);
-        player.update(0.0f, -1.0f, 0.0f, -22.0f, 0.0f, 0.0f,
+        player.update(0.0f, -1.0f, 0.0f, yaw, 0.0f, 0.0f,
                 0.0f, 1.0f, false, false, true);
     }
 
