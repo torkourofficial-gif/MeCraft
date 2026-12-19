@@ -5461,9 +5461,14 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 }
             }
         } else if (state == WORLD_SELECT) {
-            int row = (y - 38) / 30;
-            int first = Math.max(0, Math.min(worldSelection - 6, savedWorlds.length));
-            if (y >= 38 && y < 248 && row >= 0 && row < 7) {
+            int rowHeight = w > h ? 25 : 30;
+            int visible = (h - 38 - 75) / rowHeight;
+            if (visible < 1) visible = 1;
+            if (visible > 7) visible = 7;
+            int row = (y - 38) / rowHeight;
+            int first = Math.max(0, Math.min(worldSelection - visible + 1,
+                    savedWorlds.length + 2 - visible));
+            if (y >= 38 && y < 38 + visible * rowHeight && row >= 0 && row < visible) {
                 worldSelection = first + row;
                 if (worldSelection >= savedWorlds.length + 2) worldSelection = savedWorlds.length + 1;
                 if (worldSelection < savedWorlds.length && x >= w - 48)
@@ -5487,8 +5492,22 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 } else { state = WORLD_SELECT; repaint(); }
             } else if (y >= h - 36) { state = WORLD_SELECT; repaint(); }
         } else if (state == WORLD_CREATE) {
-            int row = (y - 55 + 14) / 29;
-            if (row >= 0 && row <= 7) { createSelection = row; activateCreateSelection(); }
+            if (w > h) {
+                int panelY = 8;
+                int firstY = panelY + 31;
+                int rowHeight = Math.min(34, Math.max(27, (h - panelY - 16 - 42) / 4));
+                int row = (y - firstY) / rowHeight;
+                if (row >= 0 && row < 4) {
+                    createSelection = (x < w / 2 ? 0 : 4) + row;
+                    activateCreateSelection();
+                }
+            } else {
+                int firstY = 20 + 35;
+                int panelHeight = h - 20 - 18;
+                int rowHeight = Math.min(29, Math.max(25, (panelHeight - 48) / 8));
+                int row = (y - firstY + rowHeight / 2) / rowHeight;
+                if (row >= 0 && row < 8) { createSelection = row; activateCreateSelection(); }
+            }
         } else if (state == PAUSED) {
             int row = (y - (h / 2 - 75 + 40) + 13) / 27;
             if (row >= 0 && row < 3) { pauseSelection = row; activateSelection(); }
@@ -6554,7 +6573,11 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         drawInsetPanel(g, 8, 7, w - 16, h - 42);
         g.setColor(255, 255, 255);
         g.drawString(Language.text("Seleccionar mundo"), w / 2, 12, Graphics.TOP | Graphics.HCENTER);
-        int top = 38, rowHeight = 30, visible = 7;
+        int top = 38;
+        int rowHeight = getWidth() > getHeight() ? 25 : 30;
+        int visible = (h - top - 75) / rowHeight;
+        if (visible < 1) visible = 1;
+        if (visible > 7) visible = 7;
         int total = savedWorlds.length + 2;
         int first = worldSelection - visible + 1;
         if (first < 0) first = 0;
@@ -6682,22 +6705,69 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     private void drawWorldCreate(Graphics g) {
-        int w = getWidth();
+        int w = getWidth(), h = getHeight();
+        boolean landscape = w > h;
         drawDirtBackground(g);
-        drawInsetPanel(g, 8, 20, w - 16, 282);
+        int panelX = 8;
+        int panelY = landscape ? 8 : 20;
+        int panelWidth = w - 16;
+        int panelHeight = h - panelY - (landscape ? 8 : 18);
+        drawInsetPanel(g, panelX, panelY, panelWidth, panelHeight);
         g.setColor(255, 255, 255);
-        g.drawString(Language.text("Crear mundo"), w / 2, 25, Graphics.TOP | Graphics.HCENTER);
-        drawMenuItem(g, "Nombre: " + trimText(newWorldName, 17), 55, createSelection == 0);
-        drawMenuItem(g, "Modo: " + (newWorldMode == 0 ? "Supervivencia" : "Creativo"), 84, createSelection == 1);
-        drawMenuItem(g, "Tamaño: " + (newWorldSize == VoxelWorld.SIZE_OLD ? "Old 240x240" : "Infinite"), 113, createSelection == 2);
-        String worldTypeName = newWorldType == VoxelWorld.TYPE_FLAT ? "Plano" :
-                (newWorldType == VoxelWorld.TYPE_ECONOMIC ? "Economic" : "Standard");
-        drawMenuItem(g, "Tipo: " + worldTypeName, 142, createSelection == 3);
-        String[] difficultyNames = new String[] { "Pacifico", "Facil", "Normal", "Dificil" };
-        drawMenuItem(g, "Dificultad: " + difficultyNames[clamp(newWorldDifficulty, 0, 3)], 171, createSelection == 4);
-        drawMenuItem(g, "Semilla: " + trimText(newWorldSeed.length() == 0 ? "Aleatoria" : newWorldSeed, 17), 200, createSelection == 5);
-        drawMenuItem(g, "Crear mundo", 229, createSelection == 6);
-        drawMenuItem(g, "Volver", 258, createSelection == 7);
+        g.drawString(Language.text("Crear mundo"), w / 2, panelY + 7,
+                Graphics.TOP | Graphics.HCENTER);
+
+        String[] labels = new String[] {
+            "Nombre: " + trimText(newWorldName, landscape ? 13 : 17),
+            "Modo: " + (newWorldMode == 0 ? "Supervivencia" : "Creativo"),
+            "Tamaño: " + (newWorldSize == VoxelWorld.SIZE_OLD ? "Old 240x240" : "Infinite"),
+            "Tipo: " + (newWorldType == VoxelWorld.TYPE_FLAT ? "Plano" :
+                    (newWorldType == VoxelWorld.TYPE_ECONOMIC ? "Economic" : "Standard")),
+            "Dificultad: " + new String[] { "Pacifico", "Facil", "Normal", "Dificil" }[
+                    clamp(newWorldDifficulty, 0, 3)],
+            "Semilla: " + trimText(newWorldSeed.length() == 0 ? "Aleatoria" : newWorldSeed,
+                    landscape ? 13 : 17),
+            "Crear mundo",
+            "Volver"
+        };
+
+        if (landscape) {
+            int gap = 10;
+            int columnWidth = (panelWidth - 3 * gap) / 2;
+            int rowHeight = Math.min(34, Math.max(27, (panelHeight - 42) / 4));
+            int firstY = panelY + 31;
+            for (int i = 0; i < 8; i++) {
+                int column = i < 4 ? 0 : 1;
+                int row = i & 3;
+                int x = panelX + gap + column * (columnWidth + gap);
+                int y = firstY + row * rowHeight;
+                drawCreateOption(g, labels[i], x, y, columnWidth, rowHeight - 4,
+                        createSelection == i);
+            }
+        } else {
+            int firstY = panelY + 35;
+            int rowHeight = Math.min(29, Math.max(25, (panelHeight - 48) / 8));
+            for (int i = 0; i < 8; i++) {
+                drawMenuItem(g, labels[i], firstY + i * rowHeight, createSelection == i);
+            }
+        }
+    }
+
+    private void drawCreateOption(Graphics g, String label, int x, int y,
+            int width, int height, boolean selected) {
+        g.setColor(35, 27, 20);
+        g.fillRect(x + 2, y + 2, width, height);
+        g.setColor(selected ? 198 : 122, selected ? 177 : 122, selected ? 116 : 122);
+        g.fillRect(x, y, width, height);
+        g.setColor(selected ? 228 : 150, selected ? 210 : 150, selected ? 148 : 150);
+        g.drawRect(x, y, width - 1, height - 1);
+        g.setColor(selected ? 255 : 224, selected ? 244 : 224, selected ? 180 : 224);
+        String shown = Language.text((selected ? SELECT_MARKER : EMPTY_MARKER) + label);
+        Font font = g.getFont();
+        while (shown.length() > 4 && font.stringWidth(shown) > width - 10)
+            shown = shown.substring(0, shown.length() - 2) + "...";
+        g.drawString(shown, x + width / 2, y + (height - font.getHeight()) / 2,
+                Graphics.TOP | Graphics.HCENTER);
     }
 
     private String trimText(String text, int maxChars) {
