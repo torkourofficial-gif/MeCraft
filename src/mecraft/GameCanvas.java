@@ -5824,66 +5824,44 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
     }
 
     private void drawMenu(Graphics g) {
-        int w = getWidth(), h = getHeight();
+        int w=getWidth(),h=getHeight();
         drawDioramaBackground(g);
-        int logoY = Math.max(8, h / 12);
-        if (title != null) g.drawImage(title, w / 2, logoY, Graphics.TOP | Graphics.HCENTER);
-        else {
-            Font oldFont = g.getFont();
-            g.setFont(Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_LARGE));
-            g.setColor(255, 255, 255);
-            g.drawString("MeCraft", w / 2, logoY, Graphics.TOP | Graphics.HCENTER);
-            g.setFont(oldFont);
+        int logoY=Math.max(ui(8),h/12);
+        if(title!=null)g.drawImage(title,w/2,logoY,Graphics.TOP|Graphics.HCENTER);
+        else{
+            Font oldFont=g.getFont();g.setFont(Font.getFont(Font.FACE_SYSTEM,Font.STYLE_BOLD,Font.SIZE_LARGE));
+            g.setColor(255,255,255);g.drawString("MeCraft",w/2,logoY,Graphics.TOP|Graphics.HCENTER);g.setFont(oldFont);
         }
-        if (menuSplashText != null) {
-            int logoWidth = title != null ? title.getWidth() :
-                    Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_LARGE).stringWidth("MeCraft");
-            int logoHeight = title != null ? title.getHeight() : Font.getDefaultFont().getHeight();
-            drawAnimatedMenuSplash(g, menuSplashText, w / 2 + logoWidth / 3,
-                    logoY + logoHeight - Font.getDefaultFont().getHeight() / 2
-                    - Math.max(8, logoHeight / 6), w);
+        if(menuSplashText!=null){
+            int logoWidth=title!=null?title.getWidth():Font.getFont(Font.FACE_SYSTEM,Font.STYLE_BOLD,Font.SIZE_LARGE).stringWidth("MeCraft");
+            int logoHeight=title!=null?title.getHeight():Font.getDefaultFont().getHeight();
+            drawAnimatedMenuSplash(g,menuSplashText,w/2+logoWidth/3,
+                    logoY+logoHeight-Font.getDefaultFont().getHeight()/2-Math.max(ui(8),logoHeight/6),w);
         }
-        int bh = Font.getDefaultFont().getHeight() + 8;
-        int hangerSize = Math.min(36, Math.max(30, bh + 4));
-        int sideGap = 8;
-        // Keep the button column compact even on wide landscape screens.
-        int menuWidth = Math.min(330, Math.max(80, Math.min(w - hangerSize - 32, (w * 38) / 100)));
-        // Center the button column itself; place the skin button snugly beside it.
-        int menuX = (w - menuWidth) / 2;
-        int hangerX = menuX + menuWidth + 12;
-        int playY = Math.max(logoY + (title != null ? title.getHeight() : 30) + 24, h / 2 - bh - 38);
-        int secondY = playY + bh + 5;
-        int bottomY = secondY + bh + 5;
-        int halfWidth = (menuWidth - 6) / 2;
-        drawIndevMenuButtonAt(g, lanLabel("Un jugador", "Play"), menuX, playY, menuWidth, bh,
-                menuSelection == MENU_SINGLEPLAYER);
-        drawIndevMenuButtonAt(g, "LAN", menuX, secondY, menuWidth, bh, menuSelection == MENU_LAN);
-        drawIndevMenuButtonAt(g, lanLabel("Ajustes", "Options"), menuX, bottomY, halfWidth, bh,
-                menuSelection == MENU_SETTINGS);
-        drawIndevMenuButtonAt(g, lanLabel("Salir", "Exit"), menuX + halfWidth + 6, bottomY,
-                menuWidth - halfWidth - 6, bh, menuSelection == MENU_EXIT);
-        // Leave a clear gap between the player preview and the hanger.
-        int hangerY = bottomY + (bh - hangerSize) / 2 + 28;
-        try {
-            if (menuPlayerPreview == null || menuPreviewSkin != selectedPlayerSkin) {
-                menuPlayerPreview = new InventoryPlayerPreview(
-                        GameAssets.playerSkin(selectedPlayerSkin), 60, 88, true, 0.0f);
-                menuPreviewSkin = selectedPlayerSkin;
+        int bh=Font.getDefaultFont().getHeight()+ui(8);
+        int hangerSize=ui(Math.min(36,Math.max(30,Font.getDefaultFont().getHeight()+12)));
+        int menuWidth=Math.min(ui(330),Math.max(ui(80),Math.min(w-hangerSize-ui(32),(w*38)/100)));
+        int menuX=(w-menuWidth)/2,hangerX=menuX+menuWidth+ui(12);
+        int playY=Math.max(logoY+(title!=null?title.getHeight():ui(30))+ui(24),h/2-bh-ui(38));
+        int secondY=playY+bh+ui(5),bottomY=secondY+bh+ui(5),halfWidth=(menuWidth-ui(6))/2;
+        drawIndevMenuButtonAt(g,lanLabel("Un jugador","Play"),menuX,playY,menuWidth,bh,menuSelection==MENU_SINGLEPLAYER);
+        drawIndevMenuButtonAt(g,"LAN",menuX,secondY,menuWidth,bh,menuSelection==MENU_LAN);
+        drawIndevMenuButtonAt(g,lanLabel("Ajustes","Options"),menuX,bottomY,halfWidth,bh,menuSelection==MENU_SETTINGS);
+        drawIndevMenuButtonAt(g,lanLabel("Salir","Exit"),menuX+halfWidth+ui(6),bottomY,menuWidth-halfWidth-ui(6),bh,menuSelection==MENU_EXIT);
+        int hangerY=bottomY+(bh-hangerSize)/2+ui(28);
+        try{
+            if(menuPlayerPreview==null||menuPreviewSkin!=selectedPlayerSkin){
+                menuPlayerPreview=new InventoryPlayerPreview(GameAssets.playerSkin(selectedPlayerSkin),ui(60),ui(88),true,0.0f);
+                menuPreviewSkin=selectedPlayerSkin;
             }
-            Graphics3D graphics3D = Graphics3D.getInstance();
-            graphics3D.bindTarget(g);
-            try {
-                int previewWidth = 56, previewHeight = 82;
-                graphics3D.setViewport(hangerX + (hangerSize - previewWidth) / 2,
-                        hangerY - previewHeight - 8, previewWidth, previewHeight);
+            Graphics3D graphics3D=Graphics3D.getInstance();graphics3D.bindTarget(g);
+            try{
+                int previewWidth=ui(56),previewHeight=ui(82);
+                graphics3D.setViewport(hangerX+(hangerSize-previewWidth)/2,hangerY-previewHeight-ui(8),previewWidth,previewHeight);
                 menuPlayerPreview.render(graphics3D);
-            } finally {
-                graphics3D.releaseTarget();
-            }
-        } catch (Throwable ignored) {
-            // Keep the hanger button usable even on devices without preview support.
-        }
-        drawHangerButton(g, hangerX, hangerY, hangerSize, menuSelection == 4);
+            }finally{graphics3D.releaseTarget();}
+        }catch(Throwable ignored){}
+        drawHangerButton(g,hangerX,hangerY,hangerSize,menuSelection==4);
     }
 
     private void drawIndevMenuButtonAt(Graphics g, String label, int x, int y,
@@ -5903,33 +5881,24 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
                 Graphics.TOP | Graphics.HCENTER);
     }
 
-    private void drawHangerButton(Graphics g, int x, int y, int size, boolean selected) {
-        g.setColor(20, 20, 20); g.fillRect(x + 2, y + 2, size, size);
-        g.setColor(100, 100, 100); g.fillRect(x, y, size, size);
-        g.setColor(224, 224, 224); g.fillRect(x + 1, y + 1, size - 2, 2);
-        g.setColor(54, 54, 54); g.fillRect(x + 1, y + size - 3, size - 2, 2);
-        g.setColor(selected ? 255 : 160, selected ? 226 : 160, selected ? 112 : 160);
-        g.drawRect(x, y, size - 1, size - 1);
-        int cx = x + size / 2, top = y + size / 5;
-        int left = x + size / 5, right = x + size - size / 5;
-        g.setColor(25, 25, 25);
-        // Hook curls over the top and opens downward, like a real clothes hanger.
-        g.drawLine(cx, top + 9, cx, top + 5);
-        g.drawLine(cx, top + 5, cx - 2, top + 3);
-        g.drawLine(cx - 2, top + 3, cx - 2, top);
-        g.drawLine(cx - 2, top, cx, top - 2);
-        g.drawLine(cx, top - 2, cx + 4, top - 2);
-        g.drawLine(cx + 4, top - 2, cx + 5, top);
-        g.drawLine(cx + 5, top, cx + 4, top + 2);
-        g.drawLine(cx, top + 9, cx, y + size / 2);
-        g.drawLine(cx, y + size / 2, left, y + size - size / 4);
-        g.drawLine(left, y + size - size / 4, right, y + size - size / 4);
-        g.drawLine(right, y + size - size / 4, cx, y + size / 2);
-        g.setColor(225, 225, 225);
-        g.drawLine(cx + 1, top + 9, cx + 1, y + size / 2 - 1);
-        g.drawLine(cx + 1, y + size / 2 - 1, left + 1, y + size - size / 4 - 1);
-        g.drawLine(left + 1, y + size - size / 4 - 1, right - 1, y + size - size / 4 - 1);
-        g.drawLine(right - 1, y + size - size / 4 - 1, cx + 1, y + size / 2 - 1);
+    private void drawHangerButton(Graphics g,int x,int y,int size,boolean selected){
+        g.setColor(20,20,20);g.fillRect(x+ui(2),y+ui(2),size,size);
+        g.setColor(100,100,100);g.fillRect(x,y,size,size);
+        g.setColor(224,224,224);g.fillRect(x+ui(1),y+ui(1),size-ui(2),ui(2));
+        g.setColor(54,54,54);g.fillRect(x+ui(1),y+size-ui(3),size-ui(2),ui(2));
+        g.setColor(selected?255:160,selected?226:160,selected?112:160);g.drawRect(x,y,size-1,size-1);
+        int cx=x+size/2,top=y+size/5,left=x+size/5,right=x+size-size/5;
+        g.setColor(25,25,25);
+        g.drawLine(cx,top+ui(9),cx,top+ui(5));g.drawLine(cx,top+ui(5),cx-ui(2),top+ui(3));
+        g.drawLine(cx-ui(2),top+ui(3),cx-ui(2),top);g.drawLine(cx-ui(2),top,cx,top-ui(2));
+        g.drawLine(cx,top-ui(2),cx+ui(4),top-ui(2));g.drawLine(cx+ui(4),top-ui(2),cx+ui(5),top);
+        g.drawLine(cx+ui(5),top,cx+ui(4),top+ui(2));g.drawLine(cx,top+ui(9),cx,y+size/2);
+        g.drawLine(cx,y+size/2,left,y+size-size/4);g.drawLine(left,y+size-size/4,right,y+size-size/4);
+        g.drawLine(right,y+size-size/4,cx,y+size/2);
+        g.setColor(225,225,225);g.drawLine(cx+ui(1),top+ui(9),cx+ui(1),y+size/2-ui(1));
+        g.drawLine(cx+ui(1),y+size/2-ui(1),left+ui(1),y+size-size/4-ui(1));
+        g.drawLine(left+ui(1),y+size-size/4-ui(1),right-ui(1),y+size-size/4-ui(1));
+        g.drawLine(right-ui(1),y+size-size/4-ui(1),cx+ui(1),y+size/2-ui(1));
     }
 
     /** Hidden diagnostics screen: every block/item ID, its displayed name and loaded icon. */
