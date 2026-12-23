@@ -4774,12 +4774,23 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
         final int cropX = 17, cropY = 66, cropWidth = 340, cropHeight = 102;
         if (source.getWidth() < cropX + cropWidth || source.getHeight() < cropY + cropHeight)
             return source;
-        int outputWidth = Math.min(getWidth() * 4 / 5, getHeight() * 3 / 5);
-        if (outputWidth < 1) outputWidth = 1;
-        int outputHeight = outputWidth * cropHeight / cropWidth;
-        if (outputHeight > getHeight() / 5) {
-            outputHeight = getHeight() / 5;
-            outputWidth = outputHeight * cropWidth / cropHeight;
+        int screenWidth = getWidth();
+        int screenHeight = getHeight();
+        boolean portrait = screenHeight > screenWidth;
+        int outputWidth;
+        int outputHeight;
+        if (portrait) {
+            outputWidth = Math.min(screenWidth * 68 / 100, screenHeight * 17 / 100 * cropWidth / cropHeight);
+            if (outputWidth < 1) outputWidth = 1;
+            outputHeight = outputWidth * cropHeight / cropWidth;
+        } else {
+            outputWidth = Math.min(screenWidth * 4 / 5, screenHeight * 3 / 5);
+            if (outputWidth < 1) outputWidth = 1;
+            outputHeight = outputWidth * cropHeight / cropWidth;
+            if (outputHeight > screenHeight / 5) {
+                outputHeight = screenHeight / 5;
+                outputWidth = outputHeight * cropWidth / cropHeight;
+            }
         }
         if (outputWidth < 1 || outputHeight < 1) return source;
         int[] pixels = new int[outputWidth * outputHeight];
@@ -5760,24 +5771,43 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     private void drawMenu(Graphics g) {
         int w=getWidth(),h=getHeight();
+        boolean portrait = h > w;
         drawDioramaBackground(g);
-        int logoY=Math.max(ui(8),h/12);
+        int logoY=portrait?Math.max(ui(8),h/14):Math.max(ui(8),h/12);
         if(title!=null)g.drawImage(title,w/2,logoY,Graphics.TOP|Graphics.HCENTER);
         else{
             Font oldFont=g.getFont();g.setFont(Font.getFont(Font.FACE_SYSTEM,Font.STYLE_BOLD,Font.SIZE_LARGE));
             g.setColor(255,255,255);g.drawString("MeCraft",w/2,logoY,Graphics.TOP|Graphics.HCENTER);g.setFont(oldFont);
         }
+        int logoWidth=title!=null?title.getWidth():Font.getFont(Font.FACE_SYSTEM,Font.STYLE_BOLD,Font.SIZE_LARGE).stringWidth("MeCraft");
+        int logoHeight=title!=null?title.getHeight():Font.getDefaultFont().getHeight();
         if(menuSplashText!=null){
-            int logoWidth=title!=null?title.getWidth():Font.getFont(Font.FACE_SYSTEM,Font.STYLE_BOLD,Font.SIZE_LARGE).stringWidth("MeCraft");
-            int logoHeight=title!=null?title.getHeight():Font.getDefaultFont().getHeight();
-            drawAnimatedMenuSplash(g,menuSplashText,w/2+logoWidth/3,
-                    logoY+logoHeight-Font.getDefaultFont().getHeight()/2-Math.max(ui(8),logoHeight/6),w);
+            if (portrait) {
+                drawAnimatedMenuSplash(g,menuSplashText,w/2,
+                        logoY+logoHeight+ui(2),w);
+            } else {
+                drawAnimatedMenuSplash(g,menuSplashText,w/2+logoWidth/3,
+                        logoY+logoHeight-Font.getDefaultFont().getHeight()/2-Math.max(ui(8),logoHeight/6),w);
+            }
         }
         int bh=Font.getDefaultFont().getHeight()+ui(8);
         int hangerSize=ui(Math.min(36,Math.max(30,Font.getDefaultFont().getHeight()+12)));
-        int menuWidth=Math.min(ui(330),Math.max(ui(80),Math.min(w-hangerSize-ui(32),(w*38)/100)));
+        int menuWidth;
+        if (portrait) {
+            int availableWidth = w - hangerSize - ui(32);
+            menuWidth = Math.min(ui(330), Math.max(ui(80),
+                    Math.min(availableWidth, w * 56 / 100)));
+        } else {
+            menuWidth=Math.min(ui(330),Math.max(ui(80),Math.min(w-hangerSize-ui(32),(w*38)/100)));
+        }
         int menuX=(w-menuWidth)/2,hangerX=menuX+menuWidth+ui(12);
-        int playY=Math.max(logoY+(title!=null?title.getHeight():ui(30))+ui(24),h/2-bh-ui(38));
+        int playY;
+        if (portrait) {
+            int headerBottom = logoY + logoHeight + ui(48);
+            playY = Math.max(headerBottom, h/2-bh-ui(38));
+        } else {
+            playY=Math.max(logoY+logoHeight+ui(24),h/2-bh-ui(38));
+        }
         int secondY=playY+bh+ui(5),bottomY=secondY+bh+ui(5),halfWidth=(menuWidth-ui(6))/2;
         drawIndevMenuButtonAt(g,lanLabel("Un jugador","Play"),menuX,playY,menuWidth,bh,menuSelection==MENU_SINGLEPLAYER);
         drawIndevMenuButtonAt(g,"LAN",menuX,secondY,menuWidth,bh,menuSelection==MENU_LAN);
