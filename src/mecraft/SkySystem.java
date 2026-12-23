@@ -72,6 +72,7 @@ final class SkySystem {
 
         clouds = makeClouds();
         cloudMotion.addChild(clouds);
+        cloudMotion.setScale(16.0f, 1.0f, 16.0f);
         yawCounter.addChild(cloudMotion);
 
         resize(width, height);
@@ -118,8 +119,8 @@ final class SkySystem {
             int elapsedSteps = cloudDriftStep - lastCloudDriftStep;
             if (elapsedSteps < 0) elapsedSteps += 600;
             cloudDrift += elapsedSteps * (14.0f / 600.0f);
-            if (cloudDrift >= 56.0f) cloudDrift -= 56.0f;
-            cloudMotion.setTranslation(cloudDrift, 0.0f, 0.0f);
+            if (cloudDrift >= 2048.0f) cloudDrift -= 2048.0f;
+            cloudMotion.setTranslation(cloudDrift / 16.0f, 0.0f, 0.0f);
             lastCloudDriftStep = cloudDriftStep;
         }
         updateGradient(daylight, skyColor);
@@ -234,8 +235,8 @@ final class SkySystem {
             (short)-extent, fixed(10.0f), (short)extent
         };
         short[] uv = new short[] {
-            0,0, 512,0, 512,512,
-            0,0, 512,512, 0,512
+            0,0, 224,0, 224,224,
+            0,0, 224,224, 0,224
         };
         return mesh(triangleQuad(corners, 3), uv, FIXED_SCALE,
                 1.0f / 256.0f, appearance);
