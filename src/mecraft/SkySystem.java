@@ -120,7 +120,7 @@ final class SkySystem {
             if (elapsedSteps < 0) elapsedSteps += 600;
             cloudDrift += elapsedSteps * (14.0f / 600.0f);
             if (cloudDrift >= 2048.0f) cloudDrift -= 2048.0f;
-            cloudMotion.setTranslation(cloudDrift / 16.0f, 0.0f, 0.0f);
+            cloudMotion.setTranslation(cloudDrift, 0.0f, 0.0f);
             lastCloudDriftStep = cloudDriftStep;
         }
         updateGradient(daylight, skyColor);
