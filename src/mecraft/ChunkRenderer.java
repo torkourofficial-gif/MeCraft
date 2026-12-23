@@ -3976,8 +3976,8 @@ final class ChunkRenderer {
             if (lightLevel < 0) lightLevel = 0;
             if (lightLevel > 15) lightLevel = 15;
             int brightness = LIGHT_CURVE[lightLevel];
-            if (face == 5) return brightness * 58 / 100;
-            if (face != 0) return brightness * 80 / 100;
+            if (face == 5) return brightness * 62 / 100;
+            if (face != 0) return brightness * 86 / 100;
             return brightness;
         }
 
