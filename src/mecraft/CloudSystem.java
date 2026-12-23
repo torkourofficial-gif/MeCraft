@@ -24,14 +24,16 @@ final class CloudSystem {
     private final Mesh mesh;
     private boolean visibilityReady;
     private boolean lastVisible;
+    private int lastDriftStep = -1;
+    private float drift;
 
     CloudSystem() throws IOException {
         mesh = makeMesh();
         mesh.setRenderingEnable(false);
         root.addChild(mesh);
-        // 112 local blocks become a 1,792-block sheet. The texture still maps
-        // at 1/2,048 world units per repeat, as in classic Minecraft.
-        root.setScale(16.0f, 1.0f, 16.0f);
+        // 112 local blocks become a 4,480-block sheet. The texture maps at
+        // 1/2,048 world units per repeat, as in classic Minecraft.
+        root.setScale(40.0f, 1.0f, 40.0f);
         root.setTranslation(0.0f, CLOUD_HEIGHT, 0.0f);
     }
 
@@ -42,6 +44,17 @@ final class CloudSystem {
             mesh.setRenderingEnable(visible);
             lastVisible = visible;
             visibilityReady = true;
+        }
+        int driftStep = (int)((world.dayTime % 24000L) / 40L);
+        if (lastDriftStep < 0) {
+            lastDriftStep = driftStep;
+        } else if (driftStep != lastDriftStep) {
+            int elapsedSteps = driftStep - lastDriftStep;
+            if (elapsedSteps < 0) elapsedSteps += 600;
+            drift += elapsedSteps * (14.0f / 600.0f);
+            if (drift >= 2048.0f) drift -= 2048.0f;
+            root.setTranslation(drift, CLOUD_HEIGHT, 0.0f);
+            lastDriftStep = driftStep;
         }
     }
 
@@ -78,8 +91,8 @@ final class CloudSystem {
             (short)-extent, 0, (short)extent
         };
         short[] uvData = new short[] {
-            -112,-112, 112,-112, 112,112,
-            -112,-112, 112,112, -112,112
+            -280,-280, 280,-280, 280,280,
+            -280,-280, 280,280, -280,280
         };
         VertexArray positions = new VertexArray(6, 3, 2);
         positions.set(0, 6, positionsData);
