@@ -201,7 +201,7 @@ final class SkySystem {
             double radial = Math.sqrt(1.0 - z * z);
             float cx = (float)(Math.cos(theta) * radial * -80.0);
             float cy = (float)(z * -80.0);
-            float cz = (float)(Math.sin(theta) * radial * -31.0);
+            float cz = (float)(Math.sin(theta) * radial * -80.0);
             float size = (0.25f + random.nextFloat() * 0.25f) * (80.0f / 31.0f);
             float roll = random.nextFloat() * 6.2831855f;
             float ux = cx / 80.0f, uy = cy / 80.0f, uz = cz / 80.0f;
