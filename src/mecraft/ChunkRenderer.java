@@ -124,6 +124,7 @@ final class ChunkRenderer {
     private final Group terrain = new Group();
     private final Background sky = new Background();
     private final SkySystem skyObjects;
+    private final CloudSystem cloudSystem;
     private final Light sunlight = new Light();
     private final Light[] torchLights = new Light[3];
     private final float[] nearestTorchDistance = new float[] { 65.0f, 65.0f, 65.0f };
@@ -410,8 +411,10 @@ final class ChunkRenderer {
         cameraYawPivot.addChild(camera);
         cameraEffectPivot.addChild(handPivot);
         skyObjects = new SkySystem(cameraPivot, sky, width, height);
+        cloudSystem = new CloudSystem();
         scene.addChild(cameraPivot);
         scene.addChild(terrain);
+        scene.addChild(cloudSystem.root);
         scene.addChild(railSystem.group);
         scene.addChild(particles.root);
         scene.addChild(droppedItems.mesh);
@@ -541,6 +544,7 @@ final class ChunkRenderer {
         skyObjects.update(world, camYaw,
                 ((float)world.dayTime / (float)VoxelWorld.DAY_LENGTH - 0.15f) * 6.2831855f,
                 currentDaylight, currentSkyColor);
+        cloudSystem.update(world, currentDaylight);
 
         float moveX = 0.0f;
         float moveZ = 0.0f;
