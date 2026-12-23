@@ -5,7 +5,6 @@ import javax.microedition.lcdui.Image;
 import javax.microedition.m3g.Appearance;
 import javax.microedition.m3g.CompositingMode;
 import javax.microedition.m3g.Group;
-import javax.microedition.m3g.Material;
 import javax.microedition.m3g.Mesh;
 import javax.microedition.m3g.PolygonMode;
 import javax.microedition.m3g.TriangleStripArray;
@@ -118,11 +117,6 @@ final class CloudSystem {
 
     private Appearance makeAppearance() {
         Appearance appearance = new Appearance();
-        Material material = new Material();
-        material.setColor(Material.AMBIENT, 0xFFFFFFFF);
-        material.setColor(Material.DIFFUSE, 0xFFFFFFFF);
-        material.setColor(Material.EMISSIVE, 0xFFFFFFFF);
-        appearance.setMaterial(material);
         PolygonMode polygon = new PolygonMode();
         polygon.setCulling(PolygonMode.CULL_NONE);
         appearance.setPolygonMode(polygon);
