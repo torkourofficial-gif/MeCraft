@@ -47,8 +47,8 @@ final class SkySystem {
         yawCounter.addChild(celestialRotation);
         cameraPivot.addChild(yawCounter);
 
-        sun = skyQuad(32.0f, 9.6f, textureAppearance("sun.png"));
-        moon = skyQuad(-32.0f, 6.4f, textureAppearance("moon.png"));
+        sun = skyQuad(80.0f, 24.0f, textureAppearance("sun.png"));
+        moon = skyQuad(-80.0f, 16.0f, textureAppearance("moon.png"));
         celestialRotation.addChild(sun);
         celestialRotation.addChild(moon);
 
@@ -199,12 +199,12 @@ final class SkySystem {
             double theta = random.nextDouble() * Math.PI * 2.0;
             double z = random.nextDouble() * 2.0 - 1.0;
             double radial = Math.sqrt(1.0 - z * z);
-            float cx = (float)(Math.cos(theta) * radial * -31.0);
-            float cy = (float)(z * -31.0);
+            float cx = (float)(Math.cos(theta) * radial * -80.0);
+            float cy = (float)(z * -80.0);
             float cz = (float)(Math.sin(theta) * radial * -31.0);
-            float size = 0.25f + random.nextFloat() * 0.25f;
+            float size = (0.25f + random.nextFloat() * 0.25f) * (80.0f / 31.0f);
             float roll = random.nextFloat() * 6.2831855f;
-            float ux = cx / 31.0f, uy = cy / 31.0f, uz = cz / 31.0f;
+            float ux = cx / 80.0f, uy = cy / 80.0f, uz = cz / 80.0f;
             float ex = uz, ez = -ux;
             float el = (float)Math.sqrt(ex * ex + ez * ez);
             if (el < 0.001f) { ex = 1.0f; ez = 0.0f; el = 1.0f; }
