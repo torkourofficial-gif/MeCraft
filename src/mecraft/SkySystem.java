@@ -23,8 +23,6 @@ final class SkySystem {
     private static final int GRADIENT_HEIGHT = 64;
     private final Group yawCounter = new Group();
     private final Group celestialRotation = new Group();
-    private final Group cloudMotion = new Group();
-    private final Mesh clouds;
     private final Background skyBackground;
     private final Mesh stars;
     private final Mesh sun;
@@ -43,10 +41,6 @@ final class SkySystem {
     private boolean lastStarsVisible;
     private boolean endModeReady;
     private boolean lastEndMode;
-    private boolean cloudVisibilityReady;
-    private boolean lastCloudsVisible;
-    private int lastCloudDriftStep = -1;
-    private float cloudDrift;
 
     SkySystem(Group cameraPivot, Background background, int width, int height) throws IOException {
         skyBackground = background;
@@ -69,11 +63,6 @@ final class SkySystem {
         starAppearance.setPolygonMode(starPolygon);
         stars = makeStars(starAppearance);
         celestialRotation.addChild(stars);
-
-        clouds = makeClouds();
-        cloudMotion.addChild(clouds);
-        cloudMotion.setScale(16.0f, 1.0f, 16.0f);
-        yawCounter.addChild(cloudMotion);
 
         resize(width, height);
         updateGradient(1.0f, 0xFF82B8E8);
@@ -105,24 +94,6 @@ final class SkySystem {
         }
         celestialRotation.setOrientation(celestialAngle * 57.29578f,
                 1.0f, 0.0f, 0.0f);
-        boolean cloudsVisible = !world.nether &&
-                world.dimensionId != VoxelWorld.DIM_END && daylight > 0.15f;
-        if (!cloudVisibilityReady || cloudsVisible != lastCloudsVisible) {
-            clouds.setRenderingEnable(cloudsVisible);
-            lastCloudsVisible = cloudsVisible;
-            cloudVisibilityReady = true;
-        }
-        int cloudDriftStep = (int)((world.dayTime % 24000L) / 40L);
-        if (lastCloudDriftStep < 0) {
-            lastCloudDriftStep = cloudDriftStep;
-        } else if (cloudDriftStep != lastCloudDriftStep) {
-            int elapsedSteps = cloudDriftStep - lastCloudDriftStep;
-            if (elapsedSteps < 0) elapsedSteps += 600;
-            cloudDrift += elapsedSteps * (14.0f / 600.0f);
-            if (cloudDrift >= 2048.0f) cloudDrift -= 2048.0f;
-            cloudMotion.setTranslation(cloudDrift, 0.0f, 0.0f);
-            lastCloudDriftStep = cloudDriftStep;
-        }
         updateGradient(daylight, skyColor);
         float night = 1.0f - daylight;
         float starLevel = night * night;
@@ -203,43 +174,6 @@ final class SkySystem {
         skyGradient.set(0, 0, viewportWidth, viewportHeight, gradientPixels);
         lastGradientSky = quantizedSky;
         lastDaylightLevel = daylightLevel;
-    }
-
-    /** One repeating, alpha-textured cloud sheet; movement only updates a transform. */
-    private Mesh makeClouds() throws IOException {
-        Texture2D texture = new Texture2D(new Image2D(Image2D.RGBA,
-                GameAssets.image("clouds.png")));
-        texture.setFiltering(Texture2D.FILTER_NEAREST, Texture2D.FILTER_NEAREST);
-        texture.setWrapping(Texture2D.WRAP_REPEAT, Texture2D.WRAP_REPEAT);
-        Appearance appearance = new Appearance();
-        appearance.setTexture(0, texture);
-        Material material = new Material();
-        material.setColor(Material.AMBIENT, 0xFFFFFFFF);
-        material.setColor(Material.DIFFUSE, 0xFFFFFFFF);
-        material.setColor(Material.EMISSIVE, 0xFFFFFFFF);
-        appearance.setMaterial(material);
-        PolygonMode polygon = new PolygonMode();
-        polygon.setCulling(PolygonMode.CULL_NONE);
-        appearance.setPolygonMode(polygon);
-        CompositingMode compositing = new CompositingMode();
-        compositing.setBlending(CompositingMode.ALPHA);
-        compositing.setAlphaThreshold(0.05f);
-        compositing.setDepthWriteEnable(false);
-        appearance.setCompositingMode(compositing);
-
-        int extent = 56 * 256;
-        short[] corners = new short[] {
-            (short)-extent, fixed(10.0f), (short)-extent,
-            (short)extent, fixed(10.0f), (short)-extent,
-            (short)extent, fixed(10.0f), (short)extent,
-            (short)-extent, fixed(10.0f), (short)extent
-        };
-        short[] uv = new short[] {
-            0,0, 224,0, 224,224,
-            0,0, 224,224, 0,224
-        };
-        return mesh(triangleQuad(corners, 3), uv, FIXED_SCALE,
-                1.0f / 256.0f, appearance);
     }
 
     private Mesh skyQuad(float y, float halfSize, Appearance appearance) {
