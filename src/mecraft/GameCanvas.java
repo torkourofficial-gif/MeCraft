@@ -5806,7 +5806,7 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
             int headerBottom = logoY + logoHeight + ui(48);
             playY = Math.max(headerBottom, h/2-bh-ui(38));
         } else {
-            playY=Math.max(logoY+logoHeight+ui(24),h/2-bh-ui(38));
+            playY=Math.max(logoY+(title!=null?title.getHeight():ui(30))+ui(24),h/2-bh-ui(38));
         }
         int secondY=playY+bh+ui(5),bottomY=secondY+bh+ui(5),halfWidth=(menuWidth-ui(6))/2;
         drawIndevMenuButtonAt(g,lanLabel("Un jugador","Play"),menuX,playY,menuWidth,bh,menuSelection==MENU_SINGLEPLAYER);
