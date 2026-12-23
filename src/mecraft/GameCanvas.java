@@ -5070,7 +5070,9 @@ final class GameCanvas extends Canvas implements Runnable, CommandListener, LanT
 
     /** Convert reference-resolution UI dimensions to the current display scale. */
     private int ui(int value) {
-        return Math.max(value == 0 ? 0 : 1, Math.round(value * uiScale));
+        float scaled = value * uiScale;
+        int rounded = (int)Math.floor(scaled + 0.5f);
+        return Math.max(value == 0 ? 0 : 1, rounded);
     }
 
     protected synchronized void paint(Graphics g) {
