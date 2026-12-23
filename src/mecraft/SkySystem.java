@@ -46,6 +46,7 @@ final class SkySystem {
     private boolean cloudVisibilityReady;
     private boolean lastCloudsVisible;
     private int lastCloudDriftStep = -1;
+    private float cloudDrift;
 
     SkySystem(Group cameraPivot, Background background, int width, int height) throws IOException {
         skyBackground = background;
@@ -111,8 +112,14 @@ final class SkySystem {
             cloudVisibilityReady = true;
         }
         int cloudDriftStep = (int)((world.dayTime % 24000L) / 40L);
-        if (cloudDriftStep != lastCloudDriftStep) {
-            cloudMotion.setTranslation(cloudDriftStep * (14.0f / 600.0f), 0.0f, 0.0f);
+        if (lastCloudDriftStep < 0) {
+            lastCloudDriftStep = cloudDriftStep;
+        } else if (cloudDriftStep != lastCloudDriftStep) {
+            int elapsedSteps = cloudDriftStep - lastCloudDriftStep;
+            if (elapsedSteps < 0) elapsedSteps += 600;
+            cloudDrift += elapsedSteps * (14.0f / 600.0f);
+            if (cloudDrift >= 56.0f) cloudDrift -= 56.0f;
+            cloudMotion.setTranslation(cloudDrift, 0.0f, 0.0f);
             lastCloudDriftStep = cloudDriftStep;
         }
         updateGradient(daylight, skyColor);
@@ -227,8 +234,8 @@ final class SkySystem {
             (short)-extent, fixed(10.0f), (short)extent
         };
         short[] uv = new short[] {
-            0,0, 2048,0, 2048,2048,
-            0,0, 2048,2048, 0,2048
+            0,0, 512,0, 512,512,
+            0,0, 512,512, 0,512
         };
         return mesh(triangleQuad(corners, 3), uv, FIXED_SCALE,
                 1.0f / 256.0f, appearance);
