@@ -19,7 +19,7 @@ final class CloudSystem {
     private static final float POSITION_SCALE = 1.0f / 256.0f;
     // Kept below the sun's camera-space radius so cloud silhouettes can pass
     // in front of it while remaining above the normal terrain skyline.
-    private static final float CLOUD_HEIGHT = VoxelWorld.HEIGHT - 8.0f;
+    private static final float CLOUD_HEIGHT = VoxelWorld.HEIGHT + 8.0f;
     private static final int CLOUD_THICKNESS = 32; // 4 world blocks at scale 32
 
     final Group root = new Group();
